@@ -11,7 +11,6 @@ import {
     SafeAreaView,
 } from 'react-native';
 import {StatusBar} from 'expo-status-bar';
-import * as ImagePicker from 'expo-image-picker';
 import {
     createUserWithEmailAndPassword,
     signInWithEmailAndPassword,
