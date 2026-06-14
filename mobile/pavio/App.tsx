@@ -20,6 +20,7 @@ import {
     type User,
 } from 'firebase/auth';
 import {auth} from './lib/firebase';
+import MapScreen from "./screens/map/MapScreen";
 
 type AuthScreen = 'login' | 'register';
 
@@ -204,55 +205,7 @@ export default function App() {
         <SafeAreaView style={styles.homeContainer}>
             <StatusBar style="dark"/>
 
-            <View style={styles.homeHeader}>
-                <View>
-                    <Text style={styles.homeEyebrow}>PAVIO</Text>
-                    <Text style={styles.homeTitle}>Home</Text>
-                </View>
-
-                <View style={styles.avatar}>
-                    <Text style={styles.avatarText}>
-                        {(user?.email?.[0] ?? 'P').toUpperCase()}
-                    </Text>
-                </View>
-            </View>
-
-            <View style={styles.mapCard}>
-                <View style={styles.searchPill}>
-                    <Text style={styles.searchText}>Ort, Straße oder Route prüfen</Text>
-                </View>
-
-                <View style={styles.fakeMap}>
-                    <View style={styles.roadOne}/>
-                    <View style={styles.roadTwo}/>
-                    <View style={styles.roadThree}/>
-                    <View style={styles.userDot}/>
-                    <View style={styles.blockDot}>
-                        <Text style={styles.blockDotText}>!</Text>
-                    </View>
-                </View>
-            </View>
-
-            <View style={styles.bottomSheet}>
-                <View style={styles.sheetHandle}/>
-                <Text style={styles.sheetLabel}>Aktuell</Text>
-                <Text style={styles.sheetTitle}>Keine kritischen Sperren auf deiner Route</Text>
-                <Text style={styles.sheetText}>
-                    Angemeldet als {user?.email ?? user?.uid}
-                </Text>
-
-                {photoUrl && (
-                    <Image source={{uri: photoUrl}} style={styles.preview}/>
-                )}
-
-                <Pressable
-                    style={styles.logoutButton}
-                    onPress={() => signOut(auth)}
-                    disabled={busy}
-                >
-                    <Text style={styles.logoutButtonText}>Abmelden</Text>
-                </Pressable>
-            </View>
+            <MapScreen/>
 
             {busy && <ActivityIndicator style={styles.loader}/>}
             <Toast/>
