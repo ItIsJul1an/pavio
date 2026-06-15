@@ -1,18 +1,16 @@
-import {useCallback, useMemo, useRef, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
+    ActivityIndicator,
     Animated,
     Dimensions,
     Keyboard,
-    PanResponder,
     Platform,
     Pressable,
-    ScrollView,
     StatusBar,
     StyleSheet,
     Text,
     TextInput,
     View,
-    ActivityIndicator,
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {
@@ -29,19 +27,20 @@ import {
     X,
 } from 'lucide-react-native';
 import MapView, {
-    PROVIDER_GOOGLE,
-    PROVIDER_DEFAULT,
     Marker,
     Polygon,
-    type Region,
+    PROVIDER_DEFAULT,
+    PROVIDER_GOOGLE,
     type LatLng,
+    type Region,
 } from 'react-native-maps';
-import {BackButton} from "../../components/form/buttons/rounded/backButton";
+import {BackButton} from '../../components/form/buttons/rounded/backButton';
+import {ModernDrawer, type ModernDrawerRef} from '../../components/ui/drawer/drawer';
+import {useNavigation} from "expo-router";
 
 const PROVIDER = Platform.OS === 'android' ? PROVIDER_GOOGLE : PROVIDER_DEFAULT;
 const {height: SCREEN_HEIGHT} = Dimensions.get('window');
 
-// Google Places API Key from environment
 const GOOGLE_PLACES_API_KEY = process.env.EXPO_PUBLIC_GOOGLE_PLACES_API_KEY ?? '';
 
 const INITIAL_REGION: Region = {
@@ -159,10 +158,8 @@ const TRAVEL_MODES: { id: TravelMode; label: string }[] = [
     {id: 'walk', label: 'Fuß'},
 ];
 
-// Drawer snap points
-const DRAWER_EXPANDED_RATIO = 0.58;
+const ROUTE_PANEL_HIDDEN_OFFSET = 360;
 
-// Debounce helper
 function useDebounce<T>(value: T, delay: number): T {
     const [debouncedValue, setDebouncedValue] = useState<T>(value);
 
@@ -170,6 +167,7 @@ function useDebounce<T>(value: T, delay: number): T {
         const handler = setTimeout(() => {
             setDebouncedValue(value);
         }, delay);
+
         return () => clearTimeout(handler);
     }, [value, delay]);
 
@@ -177,30 +175,39 @@ function useDebounce<T>(value: T, delay: number): T {
 }
 
 const MapScreen = () => {
+
+    const navigation = useNavigation()
+
     const insets = useSafeAreaInsets();
     const mapRef = useRef<MapView | null>(null);
+    const drawerRef = useRef<ModernDrawerRef>(null);
 
     const [routeOverlayVisible, setRouteOverlayVisible] = useState(false);
     const [start, setStart] = useState('Aktueller Standort');
     const [destination, setDestination] = useState('Volksschule Baden');
     const [selectedTravelMode, setSelectedTravelMode] = useState<TravelMode>('car');
     const [selectedDestination, setSelectedDestination] = useState<PlaceSuggestion | null>(null);
+    const [routePanelHeight, setRoutePanelHeight] = useState(280);
 
-    // Google Places state
     const [activeInput, setActiveInput] = useState<'start' | 'destination' | null>(null);
     const [placeSuggestions, setPlaceSuggestions] = useState<GooglePlacePrediction[]>([]);
     const [isLoadingPlaces, setIsLoadingPlaces] = useState(false);
+    const [drawerVisible, setDrawerVisible] = useState(false);
 
-    // Debounced search queries
     const debouncedStart = useDebounce(start, 300);
     const debouncedDestination = useDebounce(destination, 300);
 
-    // Drawer animation
-    const drawerHeight = SCREEN_HEIGHT * DRAWER_EXPANDED_RATIO;
-    const drawerTranslateY = useRef(new Animated.Value(drawerHeight)).current;
-    const lastGestureY = useRef(0);
+    const routePanelTranslateY = useRef(new Animated.Value(-ROUTE_PANEL_HIDDEN_OFFSET)).current;
 
-    // Fetch Google Places suggestions
+    // Hide/Show Tab Bar based on route overlay visibility
+    useEffect(() => {
+        navigation.setOptions({
+            tabBarStyle: routeOverlayVisible
+                ? {display: 'none'}
+                : undefined,
+        });
+    }, [routeOverlayVisible, navigation]);
+
     const fetchPlaceSuggestions = useCallback(async (query: string) => {
         if (!query.trim() || query.length < 2 || !GOOGLE_PLACES_API_KEY) {
             setPlaceSuggestions([]);
@@ -208,6 +215,7 @@ const MapScreen = () => {
         }
 
         setIsLoadingPlaces(true);
+
         try {
             const url = `https://maps.googleapis.com/maps/api/place/autocomplete/json?input=${encodeURIComponent(
                 query
@@ -229,9 +237,10 @@ const MapScreen = () => {
         }
     }, []);
 
-    // Fetch place details (coordinates)
     const fetchPlaceDetails = useCallback(async (placeId: string): Promise<LatLng | null> => {
-        if (!GOOGLE_PLACES_API_KEY) return null;
+        if (!GOOGLE_PLACES_API_KEY) {
+            return null;
+        }
 
         try {
             const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${placeId}&fields=geometry&key=${GOOGLE_PLACES_API_KEY}`;
@@ -247,10 +256,10 @@ const MapScreen = () => {
         } catch (error) {
             console.error('Error fetching place details:', error);
         }
+
         return null;
     }, []);
 
-    // Effect to fetch suggestions when input changes
     useMemo(() => {
         if (activeInput === 'start' && debouncedStart !== 'Aktueller Standort') {
             fetchPlaceSuggestions(debouncedStart);
@@ -259,67 +268,49 @@ const MapScreen = () => {
         }
     }, [debouncedStart, debouncedDestination, activeInput, fetchPlaceSuggestions]);
 
-    const openDrawer = useCallback(() => {
-        Animated.spring(drawerTranslateY, {
-            toValue: 0,
-            useNativeDriver: true,
-            tension: 65,
-            friction: 11,
-        }).start();
-    }, [drawerTranslateY]);
-
-    const closeDrawer = useCallback(() => {
-        Keyboard.dismiss();
-        Animated.spring(drawerTranslateY, {
-            toValue: drawerHeight,
-            useNativeDriver: true,
-            tension: 65,
-            friction: 11,
-        }).start();
-    }, [drawerTranslateY, drawerHeight]);
-
-    const panResponder = useMemo(
-        () =>
-            PanResponder.create({
-                onStartShouldSetPanResponder: () => true,
-                onMoveShouldSetPanResponder: (_, gestureState) =>
-                    Math.abs(gestureState.dy) > 5,
-                onPanResponderGrant: () => {
-                    // @ts-ignore
-                    lastGestureY.current = drawerTranslateY._value;
-                },
-                onPanResponderMove: (_, gestureState) => {
-                    const newY = Math.max(0, Math.min(drawerHeight, lastGestureY.current + gestureState.dy));
-                    drawerTranslateY.setValue(newY);
-                },
-                onPanResponderRelease: (_, gestureState) => {
-                    const velocity = gestureState.vy;
-                    // @ts-ignore
-                    const currentY = drawerTranslateY._value;
-
-                    if (velocity > 0.5 || (velocity >= 0 && currentY > drawerHeight / 2)) {
-                        closeDrawer();
-                    } else {
-                        openDrawer();
-                    }
-                },
-            }),
-        [drawerTranslateY, drawerHeight, openDrawer, closeDrawer]
-    );
-
     const openRouteOverlay = () => {
         setRouteOverlayVisible(true);
+        setDrawerVisible(true);
         setActiveInput(null);
         setPlaceSuggestions([]);
-        setTimeout(openDrawer, 50);
+
+        routePanelTranslateY.setValue(-ROUTE_PANEL_HIDDEN_OFFSET);
+
+        requestAnimationFrame(() => {
+            Animated.spring(routePanelTranslateY, {
+                toValue: 0,
+                useNativeDriver: true,
+                tension: 65,
+                friction: 11,
+            }).start();
+        });
     };
 
     const closeRouteOverlay = () => {
-        closeDrawer();
+        Keyboard.dismiss();
         setActiveInput(null);
         setPlaceSuggestions([]);
-        setTimeout(() => setRouteOverlayVisible(false), 300);
+
+        Animated.spring(routePanelTranslateY, {
+            toValue: -ROUTE_PANEL_HIDDEN_OFFSET,
+            useNativeDriver: true,
+            tension: 65,
+            friction: 11,
+        }).start(() => {
+            setRouteOverlayVisible(false);
+        });
+
+        drawerRef.current?.close();
     };
+
+    const handleDrawerClose = useCallback(() => {
+        setDrawerVisible(false);
+    }, []);
+
+    const handleDrawerSnapChange = useCallback((index: number) => {
+        // Optional: Handle snap changes, e.g., update UI based on drawer position
+        console.log('Drawer snapped to index:', index);
+    }, []);
 
     const focusMapOnDestination = (place: PlaceSuggestion) => {
         setSelectedDestination(place);
@@ -338,7 +329,10 @@ const MapScreen = () => {
         );
     };
 
-    const selectGooglePlace = async (prediction: GooglePlacePrediction, inputType: 'start' | 'destination') => {
+    const selectGooglePlace = async (
+        prediction: GooglePlacePrediction,
+        inputType: 'start' | 'destination'
+    ) => {
         const coordinate = await fetchPlaceDetails(prediction.place_id);
 
         if (inputType === 'start') {
@@ -353,6 +347,7 @@ const MapScreen = () => {
                     subtitle: prediction.structured_formatting.secondary_text,
                     coordinate,
                 };
+
                 setSelectedDestination(place);
 
                 mapRef.current?.animateToRegion(
@@ -371,13 +366,6 @@ const MapScreen = () => {
         Keyboard.dismiss();
     };
 
-    // Backdrop opacity based on drawer position
-    const backdropOpacity = drawerTranslateY.interpolate({
-        inputRange: [0, drawerHeight],
-        outputRange: [0.38, 0],
-        extrapolate: 'clamp',
-    });
-
     return (
         <View style={styles.container}>
             <StatusBar barStyle="dark-content" translucent backgroundColor="transparent"/>
@@ -390,13 +378,13 @@ const MapScreen = () => {
                 showsUserLocation
                 showsMyLocationButton
             >
-                {CLOSURES.map((c) => (
+                {CLOSURES.map((closure) => (
                     <Marker
-                        key={c.id}
-                        coordinate={c.coordinate}
-                        title={c.title}
-                        description={c.description}
-                        pinColor={TYPE_COLOR[c.type]}
+                        key={closure.id}
+                        coordinate={closure.coordinate}
+                        title={closure.title}
+                        description={closure.description}
+                        pinColor={TYPE_COLOR[closure.type]}
                         tracksViewChanges={false}
                     />
                 ))}
@@ -418,7 +406,6 @@ const MapScreen = () => {
                 />
             </MapView>
 
-            {/* Search Bar - Always visible on top */}
             {!routeOverlayVisible && (
                 <Pressable
                     style={[styles.searchBar, {top: insets.top + 12}]}
@@ -431,17 +418,20 @@ const MapScreen = () => {
                 </Pressable>
             )}
 
-            {/* Route Overlay */}
             {routeOverlayVisible && (
                 <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-                    {/* Animated backdrop */}
                     <Animated.View
-                        style={[styles.backdrop, {opacity: backdropOpacity}]}
-                        pointerEvents="none"
-                    />
-
-                    {/* Top Panel - Fixed above notch */}
-                    <View style={[styles.routePanel, {paddingTop: insets.top + 12}]}>
+                        onLayout={(event) => {
+                            setRoutePanelHeight(event.nativeEvent.layout.height);
+                        }}
+                        style={[
+                            styles.routePanel,
+                            {
+                                paddingTop: insets.top + 12,
+                                transform: [{translateY: routePanelTranslateY}],
+                            },
+                        ]}
+                    >
                         <View style={styles.routeHeader}>
                             <BackButton onPress={closeRouteOverlay}/>
                             <Text style={styles.routeTitle}>Route prüfen</Text>
@@ -455,10 +445,12 @@ const MapScreen = () => {
                             </View>
 
                             <View style={styles.inputStack}>
-                                <View style={[
-                                    styles.locationInputWrapper,
-                                    activeInput === 'start' && styles.activeInputWrapper
-                                ]}>
+                                <View
+                                    style={[
+                                        styles.locationInputWrapper,
+                                        activeInput === 'start' && styles.activeInputWrapper,
+                                    ]}
+                                >
                                     <Navigation size={18} color="#2563eb"/>
                                     <TextInput
                                         style={styles.locationInput}
@@ -475,11 +467,13 @@ const MapScreen = () => {
                                     )}
                                 </View>
 
-                                <View style={[
-                                    styles.locationInputWrapper,
-                                    styles.destinationInputWrapper,
-                                    activeInput === 'destination' && styles.activeInputWrapper
-                                ]}>
+                                <View
+                                    style={[
+                                        styles.locationInputWrapper,
+                                        styles.destinationInputWrapper,
+                                        activeInput === 'destination' && styles.activeInputWrapper,
+                                    ]}
+                                >
                                     <MapPin size={18} color="#111111"/>
                                     <TextInput
                                         style={styles.locationInput}
@@ -500,7 +494,6 @@ const MapScreen = () => {
                             </View>
                         </View>
 
-                        {/* Google Places Suggestions */}
                         {activeInput && placeSuggestions.length > 0 && (
                             <View style={styles.suggestionsContainer}>
                                 {isLoadingPlaces && (
@@ -508,6 +501,7 @@ const MapScreen = () => {
                                         <ActivityIndicator size="small" color="#2563eb"/>
                                     </View>
                                 )}
+
                                 {placeSuggestions.map((prediction) => (
                                     <Pressable
                                         key={prediction.place_id}
@@ -537,7 +531,10 @@ const MapScreen = () => {
                                 return (
                                     <Pressable
                                         key={mode.id}
-                                        style={[styles.travelModeButton, active && styles.travelModeButtonActive]}
+                                        style={[
+                                            styles.travelModeButton,
+                                            active && styles.travelModeButtonActive,
+                                        ]}
                                         onPress={() => setSelectedTravelMode(mode.id)}
                                     >
                                         {mode.id === 'car' && (
@@ -549,8 +546,12 @@ const MapScreen = () => {
                                         {mode.id === 'walk' && (
                                             <UserRound size={18} color={active ? '#111111' : '#8b8b8b'}/>
                                         )}
+
                                         <Text
-                                            style={[styles.travelModeText, active && styles.travelModeTextActive]}
+                                            style={[
+                                                styles.travelModeText,
+                                                active && styles.travelModeTextActive,
+                                            ]}
                                         >
                                             {mode.label}
                                         </Text>
@@ -558,31 +559,21 @@ const MapScreen = () => {
                                 );
                             })}
                         </View>
-                    </View>
+                    </Animated.View>
 
-                    {/* Bottom Drawer */}
-                    <Animated.View
-                        style={[
-                            styles.drawer,
-                            {
-                                height: drawerHeight,
-                                paddingBottom: insets.bottom + 20,
-                                transform: [{translateY: drawerTranslateY}],
-                            },
-                        ]}
-                    >
-                        {/* Drag Handle */}
-                        <View {...panResponder.panHandlers} style={styles.drawerHandleArea}>
-                            <View style={styles.drawerHandle}/>
-                        </View>
-
-                        <ScrollView
-                            style={styles.drawerContent}
-                            contentContainerStyle={styles.drawerContentContainer}
-                            showsVerticalScrollIndicator={false}
-                            bounces={true}
-                        >
+                    {/* Modern Drawer Component */}
+                    <ModernDrawer ref={drawerRef}
+                                  snapPoints={['10%', '45%', '100%']}
+                                  initialSnapIndex={0}
+                                  visible={drawerVisible}
+                                  onClose={handleDrawerClose}
+                                  onSnapChange={handleDrawerSnapChange}
+                                  showBackdrop={false}
+                                  enableClose={false}
+                                  style={{zIndex: 10}}>
+                        <View style={styles.drawerContentContainer}>
                             <Text style={styles.sectionLabel}>SCHNELLWAHL</Text>
+
                             <View style={styles.quickGrid}>
                                 {QUICK_DESTINATIONS.map((item) => (
                                     <Pressable
@@ -593,12 +584,16 @@ const MapScreen = () => {
                                         {item.id === 'home' && <Home size={18} color="#6b7280"/>}
                                         {item.id === 'work' && <Building2 size={18} color="#6b7280"/>}
                                         {item.id === 'school' && <Briefcase size={18} color="#6b7280"/>}
+
                                         <Text style={styles.quickButtonText}>{item.label}</Text>
                                     </Pressable>
                                 ))}
                             </View>
 
-                            <Text style={[styles.sectionLabel, styles.historyLabel]}>LETZTE ZIELE</Text>
+                            <Text style={[styles.sectionLabel, styles.historyLabel]}>
+                                LETZTE ZIELE
+                            </Text>
+
                             {RECENT_DESTINATIONS.map((item) => (
                                 <Pressable
                                     key={item.id}
@@ -608,6 +603,7 @@ const MapScreen = () => {
                                     <View style={styles.historyIcon}>
                                         <Clock3 size={20} color="#6b7280"/>
                                     </View>
+
                                     <View>
                                         <Text style={styles.historyTitle}>{item.label}</Text>
                                         {!!item.subtitle && (
@@ -616,8 +612,27 @@ const MapScreen = () => {
                                     </View>
                                 </Pressable>
                             ))}
-                        </ScrollView>
-                    </Animated.View>
+
+                            {/* Zusätzlicher Inhalt zum Testen des Scroll-Verhaltens */}
+                            <Text style={[styles.sectionLabel, styles.historyLabel]}>
+                                WEITERE ORTE
+                            </Text>
+
+                            {[1, 2, 3, 4, 5, 6].map((i) => (
+                                <Pressable key={`extra-${i}`} style={styles.historyItem}>
+                                    <View style={styles.historyIcon}>
+                                        <MapPin size={20} color="#6b7280"/>
+                                    </View>
+                                    <View>
+                                        <Text style={styles.historyTitle}>Beispiel Ort {i}</Text>
+                                        <Text style={styles.historySubtitle}>
+                                            Zum Testen des Scroll-Verhaltens
+                                        </Text>
+                                    </View>
+                                </Pressable>
+                            ))}
+                        </View>
+                    </ModernDrawer>
                 </View>
             )}
         </View>
@@ -627,8 +642,13 @@ const MapScreen = () => {
 export default MapScreen;
 
 const styles = StyleSheet.create({
-    container: {flex: 1},
-    map: {width: '100%', height: '100%'},
+    container: {
+        flex: 1,
+    },
+    map: {
+        width: '100%',
+        height: '100%',
+    },
     searchBar: {
         position: 'absolute',
         left: 22,
@@ -652,16 +672,12 @@ const styles = StyleSheet.create({
         fontSize: 16,
         fontWeight: '600',
     },
-    backdrop: {
-        ...StyleSheet.absoluteFillObject,
-        backgroundColor: '#000000',
-    },
     routePanel: {
         backgroundColor: '#ffffff',
         borderBottomLeftRadius: 28,
         borderBottomRightRadius: 28,
         paddingHorizontal: 22,
-        paddingBottom: 22,
+        paddingBottom: 16,
         shadowColor: '#000000',
         shadowOpacity: 0.1,
         shadowRadius: 10,
@@ -672,43 +688,30 @@ const styles = StyleSheet.create({
     routeHeader: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginBottom: 24,
-        gap: 14,
-    },
-    backButton: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#ffffff',
-    },
-    backButtonText: {
-        fontSize: 28,
-        lineHeight: 30,
-        color: '#111111',
+        marginBottom: 14,
+        gap: 10,
     },
     routeTitle: {
-        fontSize: 20,
+        fontSize: 18,
         fontWeight: '900',
         color: '#111111',
     },
     routeInputsRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 12,
+        gap: 10,
     },
     routeTimeline: {
         width: 18,
         alignItems: 'center',
         alignSelf: 'stretch',
-        paddingTop: 20,
-        paddingBottom: 20,
+        paddingTop: 17,
+        paddingBottom: 17,
     },
     startDot: {
-        width: 14,
-        height: 14,
-        borderRadius: 7,
+        width: 13,
+        height: 13,
+        borderRadius: 6.5,
         borderWidth: 2,
         borderColor: '#2563eb',
         backgroundColor: '#ffffff',
@@ -722,28 +725,29 @@ const styles = StyleSheet.create({
         marginVertical: 4,
     },
     destinationDot: {
-        width: 16,
-        height: 16,
-        borderRadius: 8,
+        width: 15,
+        height: 15,
+        borderRadius: 7.5,
         backgroundColor: '#111111',
     },
     inputStack: {
         flex: 1,
-        gap: 14,
+        gap: 10,
     },
     locationInputWrapper: {
-        height: 56,
-        borderRadius: 14,
+        height: 48,
+        borderRadius: 12,
         borderWidth: 1,
         borderColor: '#e5e7eb',
         backgroundColor: '#f8fbff',
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 14,
-        gap: 10,
+        paddingHorizontal: 13,
+        gap: 9,
     },
     destinationInputWrapper: {
-        borderColor: '#d1d5db',
+        borderColor: '#111111',
+        borderWidth: 1.5,
         backgroundColor: '#ffffff',
     },
     activeInputWrapper: {
@@ -753,9 +757,10 @@ const styles = StyleSheet.create({
     },
     locationInput: {
         flex: 1,
-        fontSize: 16,
+        fontSize: 14,
         color: '#111111',
         fontWeight: '600',
+        paddingVertical: 0,
     },
     suggestionsContainer: {
         marginTop: 12,
@@ -792,20 +797,20 @@ const styles = StyleSheet.create({
         color: '#8b8b8b',
     },
     travelModeContainer: {
-        marginTop: 20,
-        height: 52,
-        borderRadius: 16,
+        marginTop: 16,
+        height: 44,
+        borderRadius: 14,
         backgroundColor: '#f7f7f7',
         flexDirection: 'row',
-        padding: 5,
+        padding: 4,
     },
     travelModeButton: {
         flex: 1,
-        borderRadius: 12,
+        borderRadius: 11,
         alignItems: 'center',
         justifyContent: 'center',
         flexDirection: 'row',
-        gap: 8,
+        gap: 7,
     },
     travelModeButtonActive: {
         backgroundColor: '#ffffff',
@@ -816,50 +821,23 @@ const styles = StyleSheet.create({
         elevation: 2,
     },
     travelModeText: {
-        fontSize: 15,
+        fontSize: 14,
         color: '#8b8b8b',
         fontWeight: '700',
     },
     travelModeTextActive: {
         color: '#111111',
     },
-    drawer: {
-        position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        backgroundColor: '#ffffff',
-        borderTopLeftRadius: 34,
-        borderTopRightRadius: 34,
-        shadowColor: '#000000',
-        shadowOpacity: 0.15,
-        shadowRadius: 20,
-        shadowOffset: {width: 0, height: -8},
-        elevation: 10,
-    },
-    drawerHandleArea: {
-        paddingVertical: 16,
-        alignItems: 'center',
-    },
-    drawerHandle: {
-        width: 60,
-        height: 6,
-        borderRadius: 3,
-        backgroundColor: '#e5e5e5',
-    },
-    drawerContent: {
-        flex: 1,
-    },
     drawerContentContainer: {
         paddingHorizontal: 28,
-        paddingBottom: 20,
+        paddingBottom: 24,
     },
     sectionLabel: {
-        fontSize: 14,
+        fontSize: 12,
         letterSpacing: 1.2,
         color: '#b0b0b0',
         fontWeight: '900',
-        marginBottom: 16,
+        marginBottom: 14,
     },
     quickGrid: {
         flexDirection: 'row',
@@ -867,48 +845,48 @@ const styles = StyleSheet.create({
         gap: 10,
     },
     quickButton: {
-        height: 50,
-        borderRadius: 14,
+        height: 42,
+        borderRadius: 12,
         borderWidth: 1,
         borderColor: '#e5e5e5',
-        paddingHorizontal: 18,
+        paddingHorizontal: 14,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 10,
+        gap: 8,
         backgroundColor: '#ffffff',
     },
     quickButtonText: {
-        fontSize: 16,
+        fontSize: 14,
         fontWeight: '800',
         color: '#555555',
     },
     historyLabel: {
-        marginTop: 36,
+        marginTop: 32,
     },
     historyItem: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 16,
-        paddingVertical: 14,
+        gap: 14,
+        paddingVertical: 13,
         borderBottomWidth: 1,
         borderBottomColor: '#f0f0f0',
     },
     historyIcon: {
-        width: 48,
-        height: 48,
-        borderRadius: 24,
+        width: 42,
+        height: 42,
+        borderRadius: 21,
         backgroundColor: '#f5f5f5',
         alignItems: 'center',
         justifyContent: 'center',
     },
     historyTitle: {
-        fontSize: 17,
+        fontSize: 15,
         fontWeight: '800',
         color: '#111111',
     },
     historySubtitle: {
         marginTop: 2,
-        fontSize: 14,
+        fontSize: 13,
         color: '#777777',
     },
 });
