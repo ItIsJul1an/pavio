@@ -19,7 +19,7 @@ import {
     type User,
 } from 'firebase/auth';
 import {auth} from './lib/firebase';
-import MapScreen from "./(tabs)/map";
+import MapScreen from "./app/(tabs)/map";
 
 type AuthScreen = 'login' | 'register';
 
