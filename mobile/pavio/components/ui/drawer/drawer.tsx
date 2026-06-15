@@ -25,7 +25,7 @@ const {height: SCREEN_HEIGHT} = Dimensions.get('window');
 
 export type SnapPoint = number | `${number}%`;
 
-export interface ModernDrawerProps {
+export interface DrawerProps {
     /** Snap points for drawer positions (from bottom). Can be numbers (px) or percentage strings */
     snapPoints: SnapPoint[];
     /** Initial snap point index (default: 0 = smallest/collapsed) */
@@ -62,7 +62,7 @@ export interface ModernDrawerProps {
     enableClose?: boolean;
 }
 
-export interface ModernDrawerRef {
+export interface DrawerRef {
     /** Snap to a specific index */
     snapTo: (index: number) => void;
     /** Close the drawer */
@@ -83,7 +83,7 @@ const parseSnapPoint = (point: SnapPoint, screenHeight: number): number => {
     return screenHeight * percentage;
 };
 
-export const ModernDrawer = forwardRef<ModernDrawerRef, ModernDrawerProps>(
+export const Drawer = forwardRef<DrawerRef, DrawerProps>(
     (
         {
             snapPoints,
@@ -118,7 +118,7 @@ export const ModernDrawer = forwardRef<ModernDrawerRef, ModernDrawerProps>(
             return heights.map((height) => SCREEN_HEIGHT - height);
         }, [snapPoints]);
 
-        const hiddenY = SCREEN_HEIGHT + 100;
+        const hiddenY = SCREEN_HEIGHT + 100
 
         // Use ref for currentSnapIndex to avoid stale closures in PanResponder
         const currentSnapIndexRef = useRef(initialSnapIndex);
@@ -504,7 +504,7 @@ export const ModernDrawer = forwardRef<ModernDrawerRef, ModernDrawerProps>(
     }
 );
 
-ModernDrawer.displayName = 'ModernDrawer';
+Drawer.displayName = 'Drawer';
 
 const styles = StyleSheet.create({
     backdrop: {
