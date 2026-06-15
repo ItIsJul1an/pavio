@@ -36,6 +36,7 @@ import MapView, {
     type Region,
     type LatLng,
 } from 'react-native-maps';
+import {BackButton} from "../../components/form/buttons/rounded/backButton";
 
 const PROVIDER = Platform.OS === 'android' ? PROVIDER_GOOGLE : PROVIDER_DEFAULT;
 const {height: SCREEN_HEIGHT} = Dimensions.get('window');
@@ -442,9 +443,7 @@ const MapScreen = () => {
                     {/* Top Panel - Fixed above notch */}
                     <View style={[styles.routePanel, {paddingTop: insets.top + 12}]}>
                         <View style={styles.routeHeader}>
-                            <Pressable style={styles.backButton} onPress={closeRouteOverlay}>
-                                <Text style={styles.backButtonText}>←</Text>
-                            </Pressable>
+                            <BackButton onPress={closeRouteOverlay}/>
                             <Text style={styles.routeTitle}>Route prüfen</Text>
                         </View>
 
