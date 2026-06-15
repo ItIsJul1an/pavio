@@ -3,12 +3,19 @@ import {signOut} from "firebase/auth";
 import {auth} from "../../lib/firebase";
 import {router} from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import {useState} from "react";
+import NotificationBanner from "../../components/ui/banner/notificationBanner";
 
-export default function Profile(){
+export default function Profile() {
+    const [banner, setBanner] = useState({visible: false, title: '', body: ''});
 
-    return(
+    return (
         <View style={styles.container}>
+            <NotificationBanner  {...banner}
+                                 onConfirm={() => setBanner(b => ({...b, visible: false}))}
+                                 onDismiss={() => setBanner(b => ({...b, visible: false}))}/>
             <Pressable
+                style={styles.margin}
                 onPress={async () => {
                     try {
                         await signOut(auth);
@@ -21,6 +28,15 @@ export default function Profile(){
             >
                 <Text>Abmelden</Text>
             </Pressable>
+
+            <Pressable onPress={() => setBanner({
+                visible: true,
+                title: 'Baustelle auf deiner Route',
+                body: 'Ab [Datum] ist ein Teil deiner Route: [Name] für [Zeit] gesperrt.'
+            })}>
+                <Text>Test Notification</Text>
+            </Pressable>
+
         </View>
 
     );
@@ -33,4 +49,8 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
+
+    margin: {
+        marginBottom: 20
+    }
 });
