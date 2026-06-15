@@ -11,12 +11,9 @@ import {
     Animated,
     Dimensions,
     PanResponder,
-    Platform,
     ScrollView,
     StyleSheet,
     View,
-    type GestureResponderEvent,
-    type LayoutChangeEvent,
     type NativeScrollEvent,
     type NativeSyntheticEvent,
     type StyleProp,
@@ -31,7 +28,7 @@ export type SnapPoint = number | `${number}%`;
 export interface ModernDrawerProps {
     /** Snap points for drawer positions (from bottom). Can be numbers (px) or percentage strings */
     snapPoints: SnapPoint[];
-    /** Initial snap point index (default: 0 - collapsed) */
+    /** Initial snap point index (default: 0 = smallest/collapsed) */
     initialSnapIndex?: number;
     /** Called when drawer is fully closed */
     onClose?: () => void;
@@ -61,6 +58,8 @@ export interface ModernDrawerProps {
     velocityThreshold?: number;
     /** Distance threshold to trigger snap (as ratio of snap distance) */
     snapThreshold?: number;
+    /** Whether closing by swiping down is enabled */
+    enableClose?: boolean;
 }
 
 export interface ModernDrawerRef {
@@ -103,27 +102,39 @@ export const ModernDrawer = forwardRef<ModernDrawerRef, ModernDrawerProps>(
             friction = 11,
             velocityThreshold = 0.5,
             snapThreshold = 0.4,
+            enableClose = true,
         },
         ref
     ) => {
         const insets = useSafeAreaInsets();
         const scrollViewRef = useRef<ScrollView>(null);
+        const isFirstRender = useRef(true);
+        const isAnimating = useRef(false);
 
-        // Convert snap points to pixel values (from top of screen)
+        // Convert snap points to pixel values (Y position from top of screen)
         const snapPointsInPixels = useMemo(() => {
-            return snapPoints
-                .map((point) => SCREEN_HEIGHT - parseSnapPoint(point, SCREEN_HEIGHT))
-                .sort((a, b) => b - a); // Sort descending (highest Y first = most collapsed)
+            const heights = snapPoints.map((point) => parseSnapPoint(point, SCREEN_HEIGHT));
+            heights.sort((a, b) => a - b);
+            return heights.map((height) => SCREEN_HEIGHT - height);
         }, [snapPoints]);
 
         const hiddenY = SCREEN_HEIGHT + 100;
-        const [currentSnapIndex, setCurrentSnapIndex] = useState(initialSnapIndex);
-        const [contentHeight, setContentHeight] = useState(0);
-        const [scrollEnabled, setScrollEnabled] = useState(true);
 
-        // Animation values
-        const translateY = useRef(new Animated.Value(visible ? snapPointsInPixels[initialSnapIndex] : hiddenY)).current;
-        const currentY = useRef(visible ? snapPointsInPixels[initialSnapIndex] : hiddenY);
+        // Use ref for currentSnapIndex to avoid stale closures in PanResponder
+        const currentSnapIndexRef = useRef(initialSnapIndex);
+        const [currentSnapIndex, setCurrentSnapIndex] = useState(initialSnapIndex);
+        const [scrollEnabled, setScrollEnabled] = useState(true);
+        const [isVisible, setIsVisible] = useState(visible);
+
+        // Keep ref in sync with state
+        useEffect(() => {
+            currentSnapIndexRef.current = currentSnapIndex;
+        }, [currentSnapIndex]);
+
+        // Animation values - initialize based on visibility
+        const initialY = visible ? snapPointsInPixels[initialSnapIndex] : hiddenY;
+        const translateY = useRef(new Animated.Value(initialY)).current;
+        const currentY = useRef(initialY);
         const lastGestureY = useRef(0);
 
         // Scroll state
@@ -131,7 +142,6 @@ export const ModernDrawer = forwardRef<ModernDrawerRef, ModernDrawerProps>(
         const isScrolledToTop = useRef(true);
         const isScrolledToBottom = useRef(false);
         const isDraggingHeader = useRef(false);
-        const isGestureActive = useRef(false);
 
         // Track translateY changes
         useEffect(() => {
@@ -143,17 +153,58 @@ export const ModernDrawer = forwardRef<ModernDrawerRef, ModernDrawerProps>(
 
         // Handle visibility changes
         useEffect(() => {
+            // Skip first render - initial position is already set
+            if (isFirstRender.current) {
+                isFirstRender.current = false;
+                setIsVisible(visible);
+                if (visible) {
+                    // Set the correct snap index on first render
+                    setCurrentSnapIndex(initialSnapIndex);
+                    currentSnapIndexRef.current = initialSnapIndex;
+                }
+                return;
+            }
+
             if (visible) {
-                animateToSnapPoint(initialSnapIndex);
+                setIsVisible(true);
+                // Reset to hidden position first, then animate in
+                translateY.setValue(hiddenY);
+
+                const timeout = setTimeout(() => {
+                    isAnimating.current = true;
+                    Animated.spring(translateY, {
+                        toValue: snapPointsInPixels[initialSnapIndex],
+                        useNativeDriver: true,
+                        tension,
+                        friction,
+                    }).start(() => {
+                        isAnimating.current = false;
+                        setCurrentSnapIndex(initialSnapIndex);
+                        currentSnapIndexRef.current = initialSnapIndex;
+                    });
+                }, 10);
+                return () => clearTimeout(timeout);
             } else {
-                animateToHidden();
+                isAnimating.current = true;
+                Animated.spring(translateY, {
+                    toValue: hiddenY,
+                    useNativeDriver: true,
+                    tension,
+                    friction,
+                }).start(() => {
+                    isAnimating.current = false;
+                    setIsVisible(false);
+                    onClose?.();
+                });
             }
         }, [visible]);
 
         const animateToSnapPoint = useCallback(
             (index: number) => {
+                if (index < 0 || index >= snapPointsInPixels.length) return;
+
                 const targetY = snapPointsInPixels[index];
-                setCurrentSnapIndex(index);
+                isAnimating.current = true;
 
                 Animated.spring(translateY, {
                     toValue: targetY,
@@ -161,6 +212,9 @@ export const ModernDrawer = forwardRef<ModernDrawerRef, ModernDrawerProps>(
                     tension,
                     friction,
                 }).start(() => {
+                    isAnimating.current = false;
+                    setCurrentSnapIndex(index);
+                    currentSnapIndexRef.current = index;
                     onSnapChange?.(index);
                 });
             },
@@ -168,35 +222,41 @@ export const ModernDrawer = forwardRef<ModernDrawerRef, ModernDrawerProps>(
         );
 
         const animateToHidden = useCallback(() => {
+            isAnimating.current = true;
             Animated.spring(translateY, {
                 toValue: hiddenY,
                 useNativeDriver: true,
                 tension,
                 friction,
             }).start(() => {
+                isAnimating.current = false;
+                setIsVisible(false);
                 onClose?.();
             });
         }, [translateY, hiddenY, tension, friction, onClose]);
 
         const findClosestSnapPoint = useCallback(
             (y: number, velocity: number): number => {
-                const currentIndex = currentSnapIndex;
+                const collapsedY = snapPointsInPixels[0]; // Smallest height = largest Y
+                const expandedY = snapPointsInPixels[snapPointsInPixels.length - 1]; // Largest height = smallest Y
+                const snapIndex = currentSnapIndexRef.current;
 
                 // Check velocity-based snapping
                 if (Math.abs(velocity) > velocityThreshold) {
                     if (velocity > 0) {
-                        // Swiping down
-                        if (currentIndex < snapPointsInPixels.length - 1) {
-                            return currentIndex + 1;
-                        } else {
-                            // At lowest snap point, close the drawer
-                            return -1; // Signal to close
+                        // Swiping down (collapsing) - Y increases
+                        if (snapIndex > 0) {
+                            return snapIndex - 1;
+                        } else if (enableClose) {
+                            return -1; // Close
                         }
+                        return 0;
                     } else {
-                        // Swiping up
-                        if (currentIndex > 0) {
-                            return currentIndex - 1;
+                        // Swiping up (expanding) - Y decreases
+                        if (snapIndex < snapPointsInPixels.length - 1) {
+                            return snapIndex + 1;
                         }
+                        return snapPointsInPixels.length - 1;
                     }
                 }
 
@@ -212,17 +272,17 @@ export const ModernDrawer = forwardRef<ModernDrawerRef, ModernDrawerProps>(
                     }
                 });
 
-                // Check if we should close (if dragged below lowest snap point by threshold)
-                const lowestSnapY = snapPointsInPixels[snapPointsInPixels.length - 1];
-                const closeThreshold = (SCREEN_HEIGHT - lowestSnapY) * snapThreshold;
-
-                if (y > lowestSnapY + closeThreshold) {
-                    return -1; // Signal to close
+                // Check if we should close (if dragged below collapsed snap point by threshold)
+                if (enableClose) {
+                    const closeThreshold = (SCREEN_HEIGHT - collapsedY) * snapThreshold;
+                    if (y > collapsedY + closeThreshold) {
+                        return -1;
+                    }
                 }
 
                 return closestIndex;
             },
-            [currentSnapIndex, snapPointsInPixels, velocityThreshold, snapThreshold]
+            [snapPointsInPixels, velocityThreshold, snapThreshold, enableClose]
         );
 
         // Expose methods via ref
@@ -233,10 +293,10 @@ export const ModernDrawer = forwardRef<ModernDrawerRef, ModernDrawerProps>(
                 }
             },
             close: animateToHidden,
-            expand: () => animateToSnapPoint(0),
-            collapse: () => animateToSnapPoint(snapPointsInPixels.length - 1),
-            getCurrentSnapIndex: () => currentSnapIndex,
-        }));
+            expand: () => animateToSnapPoint(snapPointsInPixels.length - 1),
+            collapse: () => animateToSnapPoint(0),
+            getCurrentSnapIndex: () => currentSnapIndexRef.current,
+        }), [animateToSnapPoint, animateToHidden, snapPointsInPixels.length]);
 
         // Handle scroll events
         const handleScroll = useCallback(
@@ -250,31 +310,26 @@ export const ModernDrawer = forwardRef<ModernDrawerRef, ModernDrawerProps>(
             []
         );
 
-        const handleContentLayout = useCallback((event: LayoutChangeEvent) => {
-            setContentHeight(event.nativeEvent.layout.height);
-        }, []);
-
         // Determine if drawer should handle the gesture
         const shouldDrawerHandleGesture = useCallback(
             (dy: number): boolean => {
-                // Header always handles gestures
                 if (isDraggingHeader.current) {
                     return true;
                 }
 
-                // If at top of scroll and dragging down, drawer handles it
+                // Dragging down and at top of scroll
                 if (isScrolledToTop.current && dy > 0) {
                     return true;
                 }
 
-                // If at bottom of scroll and dragging up, and drawer is not fully expanded
-                if (isScrolledToBottom.current && dy < 0 && currentSnapIndex > 0) {
+                // Dragging up and at bottom of scroll, and not fully expanded
+                if (isScrolledToBottom.current && dy < 0 && currentSnapIndexRef.current < snapPointsInPixels.length - 1) {
                     return true;
                 }
 
                 return false;
             },
-            [currentSnapIndex]
+            [snapPointsInPixels.length]
         );
 
         // PanResponder for the header
@@ -286,17 +341,16 @@ export const ModernDrawer = forwardRef<ModernDrawerRef, ModernDrawerProps>(
                         Math.abs(gestureState.dy) > 5,
                     onPanResponderGrant: () => {
                         isDraggingHeader.current = true;
-                        isGestureActive.current = true;
                         lastGestureY.current = currentY.current;
                         setScrollEnabled(false);
                     },
                     onPanResponderMove: (_, gestureState) => {
-                        const highestSnapY = snapPointsInPixels[0];
-                        const lowestSnapY = snapPointsInPixels[snapPointsInPixels.length - 1];
+                        const expandedY = snapPointsInPixels[snapPointsInPixels.length - 1];
+                        const collapsedY = snapPointsInPixels[0];
 
-                        // Allow some overshoot
-                        const minY = highestSnapY - 50;
-                        const maxY = lowestSnapY + 150;
+                        // Allow overshoot for rubber-band effect
+                        const minY = expandedY - 50;
+                        const maxY = enableClose ? collapsedY + 200 : collapsedY + 50;
 
                         const newY = Math.max(
                             minY,
@@ -307,7 +361,6 @@ export const ModernDrawer = forwardRef<ModernDrawerRef, ModernDrawerProps>(
                     },
                     onPanResponderRelease: (_, gestureState) => {
                         isDraggingHeader.current = false;
-                        isGestureActive.current = false;
                         setScrollEnabled(true);
 
                         const targetIndex = findClosestSnapPoint(
@@ -322,10 +375,10 @@ export const ModernDrawer = forwardRef<ModernDrawerRef, ModernDrawerProps>(
                         }
                     },
                 }),
-            [snapPointsInPixels, translateY, findClosestSnapPoint, animateToSnapPoint, animateToHidden]
+            [snapPointsInPixels, translateY, findClosestSnapPoint, animateToSnapPoint, animateToHidden, enableClose]
         );
 
-        // PanResponder for the content area (handles scroll-drawer interaction)
+        // PanResponder for the content area
         const contentPanResponder = useMemo(
             () =>
                 PanResponder.create({
@@ -335,16 +388,15 @@ export const ModernDrawer = forwardRef<ModernDrawerRef, ModernDrawerProps>(
                         return shouldDrawerHandleGesture(gestureState.dy);
                     },
                     onPanResponderGrant: () => {
-                        isGestureActive.current = true;
                         lastGestureY.current = currentY.current;
                         setScrollEnabled(false);
                     },
                     onPanResponderMove: (_, gestureState) => {
-                        const highestSnapY = snapPointsInPixels[0];
-                        const lowestSnapY = snapPointsInPixels[snapPointsInPixels.length - 1];
+                        const expandedY = snapPointsInPixels[snapPointsInPixels.length - 1];
+                        const collapsedY = snapPointsInPixels[0];
 
-                        const minY = highestSnapY - 50;
-                        const maxY = lowestSnapY + 150;
+                        const minY = expandedY - 50;
+                        const maxY = enableClose ? collapsedY + 200 : collapsedY + 50;
 
                         const newY = Math.max(
                             minY,
@@ -354,7 +406,6 @@ export const ModernDrawer = forwardRef<ModernDrawerRef, ModernDrawerProps>(
                         translateY.setValue(newY);
                     },
                     onPanResponderRelease: (_, gestureState) => {
-                        isGestureActive.current = false;
                         setScrollEnabled(true);
 
                         const targetIndex = findClosestSnapPoint(
@@ -376,6 +427,7 @@ export const ModernDrawer = forwardRef<ModernDrawerRef, ModernDrawerProps>(
                 findClosestSnapPoint,
                 animateToSnapPoint,
                 animateToHidden,
+                enableClose,
             ]
         );
 
@@ -383,17 +435,18 @@ export const ModernDrawer = forwardRef<ModernDrawerRef, ModernDrawerProps>(
         const backdropAnimatedOpacity = useMemo(() => {
             if (!showBackdrop) return new Animated.Value(0);
 
-            const highestSnapY = snapPointsInPixels[0];
-            const lowestSnapY = snapPointsInPixels[snapPointsInPixels.length - 1];
+            const expandedY = snapPointsInPixels[snapPointsInPixels.length - 1];
+            const collapsedY = snapPointsInPixels[0];
 
             return translateY.interpolate({
-                inputRange: [highestSnapY, lowestSnapY, hiddenY],
+                inputRange: [expandedY, collapsedY, hiddenY],
                 outputRange: [backdropOpacity, backdropOpacity * 0.3, 0],
                 extrapolate: 'clamp',
             });
         }, [translateY, snapPointsInPixels, hiddenY, showBackdrop, backdropOpacity]);
 
-        if (!visible && currentY.current >= hiddenY - 10) {
+        // Don't render if not visible
+        if (!isVisible) {
             return null;
         }
 
@@ -441,9 +494,8 @@ export const ModernDrawer = forwardRef<ModernDrawerRef, ModernDrawerProps>(
                             scrollEnabled={scrollEnabled}
                             onScroll={handleScroll}
                             scrollEventThrottle={16}
-                            onContentSizeChange={(_, height) => setContentHeight(height)}
                         >
-                            <View onLayout={handleContentLayout}>{children}</View>
+                            {children}
                         </ScrollView>
                     </View>
                 </Animated.View>
