@@ -143,6 +143,28 @@ export const Drawer = forwardRef<DrawerRef, DrawerProps>(
         const isScrolledToBottom = useRef(false);
         const isDraggingHeader = useRef(false);
 
+        // Change drawer snapPoints based on rendering and snapPoint changes
+        useEffect(() => {
+            if (!isVisible) return
+
+            const nextSnapIndex = Math.min(
+                currentSnapIndexRef.current,
+                snapPointsInPixels.length - 1
+            )
+
+            Animated.spring(translateY, {
+                toValue: snapPointsInPixels[nextSnapIndex],
+                useNativeDriver: true,
+                tension,
+                friction,
+            }).start(() => {
+                setCurrentSnapIndex(nextSnapIndex)
+                currentSnapIndexRef.current = nextSnapIndex
+                onSnapChange?.(nextSnapIndex)
+            })
+        }, [snapPointsInPixels, isVisible, translateY, tension, friction, onSnapChange])
+
+
         // Track translateY changes
         useEffect(() => {
             const listenerId = translateY.addListener(({value}) => {

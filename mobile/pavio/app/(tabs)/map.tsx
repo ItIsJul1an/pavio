@@ -56,8 +56,7 @@ const MapScreen = () => {
     }, [placesSearch.route])
 
     const drawerSnapPoints = useMemo<SnapPoint[]>(() => {
-        if (activeDrawerKey === 'routeHazard') return ['48%', '72%', '95%']
-        if (activeDrawerKey === 'routeSummary') return ['30%', '48%', '72%']
+        if (activeDrawerKey === 'routeHazard' || activeDrawerKey === 'routeSummary') return ['10%', '45%', '95%']
 
         return ['20%', '45%', '95%']
     }, [activeDrawerKey])
