@@ -1,4 +1,4 @@
-import React, {useRef, useEffect} from 'react'
+import React, {useRef, useEffect, useMemo} from 'react'
 import {
     View,
     Text,
@@ -17,7 +17,7 @@ import MapView, {
     PROVIDER_DEFAULT,
 } from 'react-native-maps'
 import {Search} from 'lucide-react-native'
-import {Drawer} from '../../components/ui/drawer/drawer'
+import {Drawer, SnapPoint} from '../../components/ui/drawer/drawer'
 import useRouteOverlay from '../../hooks/useRouteOverlay'
 import usePlacesSearch from '../../hooks/usePlaceSearch'
 import {
@@ -28,6 +28,9 @@ import {
 } from '../../shared/constants/mapConstants'
 import {RouteInputPanel} from '../../components/form/map/routeInputPanel'
 import {DestinationsDrawerContent} from '../../components/form/map/destinationsDrawerContent'
+import {RouteHazardDrawerContent} from "../../components/form/map/routeHazardDrawerContent";
+import {RouteSummaryDrawerContent} from "../../components/form/map/routeSummaryDrawerContent";
+import {AnimatedDrawerContentSwitcher} from "../../components/form/map/animatedDrawerContentSwitcher";
 
 const PROVIDER = Platform.OS === 'android' ? PROVIDER_GOOGLE : PROVIDER_DEFAULT
 
@@ -41,6 +44,23 @@ const MapScreen = () => {
     const routeOverlay = useRouteOverlay()
 
     const placesSearch = usePlacesSearch({mapRef})
+
+    const activeDrawerKey = useMemo(() => {
+        if (!placesSearch.route) return 'destinations'
+
+        if ((placesSearch.route.affectedClosures?.length ?? 0) > 0) {
+            return 'routeHazard'
+        }
+
+        return 'routeSummary'
+    }, [placesSearch.route])
+
+    const drawerSnapPoints = useMemo<SnapPoint[]>(() => {
+        if (activeDrawerKey === 'routeHazard') return ['48%', '72%', '95%']
+        if (activeDrawerKey === 'routeSummary') return ['30%', '48%', '72%']
+
+        return ['20%', '45%', '95%']
+    }, [activeDrawerKey])
 
     // Hide/Show Tab Bar based on route overlay visibility
     useEffect(() => {
@@ -65,6 +85,44 @@ const MapScreen = () => {
     // Handler for selecting quick destination
     const handleSelectQuickDestination = (place: Parameters<typeof placesSearch.selectQuickDestination>[0]) => {
         placesSearch.selectQuickDestination(place)
+    }
+
+    const handleStartNavigation = () => {
+        console.log('[Navigation] Start navigation')
+    }
+
+    const handleStartAlternativeNavigation = () => {
+        console.log('[Navigation] Start alternative navigation')
+    }
+
+    const handleSaveRoute = () => {
+        console.log('[Route] Save route')
+    }
+
+    const renderDrawerContent = () => {
+        if (placesSearch.route && activeDrawerKey === 'routeHazard') {
+            return (
+                <RouteHazardDrawerContent
+                    route={placesSearch.route}
+                    onStartAlternativeNavigation={handleStartAlternativeNavigation}
+                    onSaveRoute={handleSaveRoute}
+                />
+            )
+        }
+
+        if (placesSearch.route && activeDrawerKey === 'routeSummary') {
+            return (
+                <RouteSummaryDrawerContent
+                    route={placesSearch.route}
+                    onStartNavigation={handleStartNavigation}
+                    onSaveRoute={handleSaveRoute}
+                />
+            )
+        }
+
+        return (
+            <DestinationsDrawerContent onSelectDestination={handleSelectQuickDestination}/>
+        )
     }
 
     return (
@@ -117,7 +175,7 @@ const MapScreen = () => {
                     placesSearch.route && (
                         <Polyline
                             coordinates={placesSearch.route.coordinates}
-                            strokeColor='#2563eb'
+                            strokeColor={placesSearch.route.isBlocked ? '#ef4444' : '#22c55e'}
                             strokeWidth={5}
                             lineDashPattern={[0]}
                         />
@@ -167,7 +225,7 @@ const MapScreen = () => {
                                          onClose={handleCloseOverlay}/>
 
                         <Drawer ref={routeOverlay.drawerRef}
-                                snapPoints={['20%', '45%', '95%']}
+                                snapPoints={drawerSnapPoints}
                                 initialSnapIndex={0}
                                 visible={routeOverlay.drawerVisible}
                                 onClose={routeOverlay.handleDrawerClose}
@@ -175,7 +233,11 @@ const MapScreen = () => {
                                 enableClose={false}
                                 style={styles.drawer}>
 
-                            <DestinationsDrawerContent onSelectDestination={handleSelectQuickDestination}/>
+                            <AnimatedDrawerContentSwitcher activeKey={activeDrawerKey}>
+                                {
+                                    renderDrawerContent()
+                                }
+                            </AnimatedDrawerContentSwitcher>
                         </Drawer>
                     </View>
                 )

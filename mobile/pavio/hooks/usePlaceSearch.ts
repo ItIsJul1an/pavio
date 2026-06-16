@@ -3,10 +3,11 @@ import {Keyboard} from 'react-native'
 import type {LatLng} from 'react-native-maps'
 import type MapView from 'react-native-maps'
 import {GooglePlacePrediction, InputField, PlaceSuggestion} from '../shared/types/placesSearch'
-import {DEFAULT_START_LOCATION} from '../shared/constants/mapConstants'
+import {DEFAULT_START_LOCATION, MOCK_CLOSURES} from '../shared/constants/mapConstants'
 import useDebounce from './useDebounce'
 import {googlePlacesService} from '../lib/googlePlacesService'
 import {RouteInfo} from "../shared/types/routeInfo";
+import {getClosuresAffectingRoute} from "../shared/utils/routeHazards";
 
 interface UsePlacesSearchOptions {
     debounceDelay?: number
@@ -152,7 +153,18 @@ const usePlacesSearch = (
             console.log('[Route] Result:', routeResult ? 'Found route' : 'No route found')
 
             if (routeResult) {
-                setRoute(routeResult)
+                const affectedClosures = getClosuresAffectingRoute(
+                    routeResult.coordinates,
+                    MOCK_CLOSURES
+                )
+
+                const checkedRoute: RouteInfo = {
+                    ...routeResult,
+                    affectedClosures,
+                    isBlocked: affectedClosures.length > 0,
+                }
+
+                setRoute(checkedRoute)
 
                 // Fit map to show entire route
                 if (mapRef?.current && routeResult.coordinates.length > 0) {
