@@ -1,8 +1,13 @@
 import React from 'react'
-import {View, Text, Pressable, StyleSheet} from 'react-native'
+import {View, Text, Pressable, StyleSheet, Alert, Share} from 'react-native'
 import {Bookmark, CalendarDays, Construction, MapPin, Navigation, Share2} from 'lucide-react-native'
 import type {RouteInfo} from '../../../shared/types/routeInfo'
 import type {ClosureType, Closures} from '../../../shared/types/closures'
+import {
+    buildRouteHazardShareMessage,
+    buildRouteHazardShareTitle,
+    getRouteHazardShareUrl
+} from '../../../shared/utils/routeHazardShare';
 
 interface RouteHazardDrawerContentProps {
     route: RouteInfo
@@ -28,23 +33,47 @@ const getPrimaryClosure = (route: RouteInfo): Closures | null => {
 }
 
 const RouteHazardDrawerContent = ({
-                                             route,
-                                             onStartAlternativeNavigation,
-                                             onSaveRoute,
-                                         }: RouteHazardDrawerContentProps) => {
+                                      route,
+                                      onStartAlternativeNavigation,
+                                      onSaveRoute,
+                                  }: RouteHazardDrawerContentProps) => {
     const closure = getPrimaryClosure(route)
 
     if (!closure) return null
 
-    const hasMultipleClosures = (route.affectedClosures?.length ?? 0) > 1
+    const affectedClosuresCount = route.affectedClosures?.length ?? 0
+    const hasMultipleClosures = affectedClosuresCount > 1
+
+    const handleShareClosure = async () => {
+        try {
+            await Share.share({
+                title: buildRouteHazardShareTitle(closure),
+                message: buildRouteHazardShareMessage({
+                    route,
+                    closure,
+                    affectedClosuresCount,
+                }),
+                url: getRouteHazardShareUrl(),
+            })
+        } catch {
+            Alert.alert(
+                'Teilen nicht möglich',
+                'Die Blockade konnte gerade nicht geteilt werden. Bitte versuche es erneut.'
+            )
+        }
+    }
 
     return (
         <View style={styles.container}>
             <View style={styles.headerRow}>
                 <Text style={styles.typeBadge}>{TYPE_LABELS[closure.type]}</Text>
 
-                <Pressable style={styles.shareButton} hitSlop={10}>
-                    <Share2 size={18} color="#6b7280"/>
+                <Pressable style={styles.shareButton}
+                           hitSlop={10}
+                           onPress={handleShareClosure}
+                           accessibilityRole='button'
+                           accessibilityLabel='Blockade teilen'>
+                    <Share2 size={18} color='#6b7280'/>
                 </Pressable>
             </View>
 
@@ -54,7 +83,7 @@ const RouteHazardDrawerContent = ({
                 {
                     closure.dateRange && (
                         <View style={styles.metaChip}>
-                            <CalendarDays size={14} color="#6b7280"/>
+                            <CalendarDays size={14} color='#6b7280'/>
                             <Text style={styles.metaChipText}>{closure.dateRange}</Text>
                         </View>
                     )
@@ -80,7 +109,7 @@ const RouteHazardDrawerContent = ({
             {
                 hasMultipleClosures && (
                     <View style={styles.multipleNotice}>
-                        <MapPin size={16} color="#b45309"/>
+                        <MapPin size={16} color='#b45309'/>
                         <Text style={styles.multipleNoticeText}>
                             Zusätzlich gibt es weitere Hindernisse auf deiner Route.
                         </Text>
@@ -138,12 +167,12 @@ const RouteHazardDrawerContent = ({
 
             <View style={styles.actions}>
                 <Pressable style={styles.primaryButton} onPress={onStartAlternativeNavigation}>
-                    <Navigation size={18} color="#ffffff"/>
+                    <Navigation size={18} color='#ffffff'/>
                     <Text style={styles.primaryButtonText}>Alternative Navigation starten</Text>
                 </Pressable>
 
                 <Pressable style={styles.secondaryButton} onPress={onSaveRoute}>
-                    <Bookmark size={18} color="#111111"/>
+                    <Bookmark size={18} color='#111111'/>
                     <Text style={styles.secondaryButtonText}>Route speichern</Text>
                 </Pressable>
             </View>

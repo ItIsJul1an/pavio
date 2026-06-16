@@ -44,7 +44,8 @@
           "icon": "./assets/icon.png",
           "color": "#0D0221"
         }
-      ]
+      ],
+      "expo-asset"
     ]
   }
 }
