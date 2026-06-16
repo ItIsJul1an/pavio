@@ -1,4 +1,4 @@
-import React from 'react'
+import React, {useEffect, useRef} from 'react'
 import {
     View,
     Text,
@@ -9,10 +9,10 @@ import {
     ActivityIndicator,
     Keyboard,
 } from 'react-native'
-import {Navigation, MapPin, X, Search} from 'lucide-react-native'
-import {GooglePlacePrediction, InputField} from '../../../shared/types/placesSearch'
+import {Navigation, MapPin, X, Locate, Clock, Route, Check, Search} from 'lucide-react-native'
+import {GooglePlacePrediction, InputField, PlaceSuggestion} from '../../../shared/types/placesSearch'
 import {BackButton} from '../buttons/rounded/backButton'
-import {DEFAULT_START_LOCATION} from '../../../shared/constants/mapConstants'
+import {RouteInfo} from '../../../shared/types/routeInfo'
 
 interface RouteInputPanelProps {
     translateY: Animated.Value
@@ -22,13 +22,20 @@ interface RouteInputPanelProps {
     activeInput: InputField | null
     suggestions: GooglePlacePrediction[]
     isLoading: boolean
+    isUsingCurrentLocation: boolean
+    isSearchingRoute: boolean
+    route: RouteInfo | null
+    selectedStart: PlaceSuggestion | null
+    selectedDestination: PlaceSuggestion | null
     onStartChange: (value: string) => void
     onDestinationChange: (value: string) => void
     onInputFocus: (field: InputField) => void
+    onInputBlur: () => void
     onSuggestionSelect: (prediction: GooglePlacePrediction, inputType: InputField) => void
-    onResetStart: () => void
+    onUseCurrentLocation: () => void
+    onClearStart: () => void
+    onClearDestination: () => void
     onClose: () => void
-    onSearch: () => void
 }
 
 export const RouteInputPanel: React.FC<RouteInputPanelProps> = ({
@@ -39,16 +46,41 @@ export const RouteInputPanel: React.FC<RouteInputPanelProps> = ({
                                                                     activeInput,
                                                                     suggestions,
                                                                     isLoading,
+                                                                    isUsingCurrentLocation,
+                                                                    isSearchingRoute,
+                                                                    route,
+                                                                    selectedStart,
+                                                                    selectedDestination,
                                                                     onStartChange,
                                                                     onDestinationChange,
                                                                     onInputFocus,
+                                                                    onInputBlur,
                                                                     onSuggestionSelect,
-                                                                    onResetStart,
+                                                                    onUseCurrentLocation,
+                                                                    onClearStart,
+                                                                    onClearDestination,
                                                                     onClose,
-                                                                    onSearch,
                                                                 }) => {
 
-    const showSuggestions = Boolean(activeInput) && (isLoading || suggestions.length > 0)
+    // Determine the current input value based on active field
+    const currentInputValue = activeInput === 'start' ? startValue : destinationValue
+    const isTyping = currentInputValue.length > 0
+
+    // Check if places are confirmed (selected from suggestions)
+    const isStartConfirmed = isUsingCurrentLocation || selectedStart !== null
+    const isDestinationConfirmed = selectedDestination !== null
+
+    // Show suggestions panel when input is focused and typing
+    const showSuggestions = Boolean(activeInput) && isTyping && (isLoading || suggestions.length > 0)
+
+    // Show quick actions for start input when not confirmed yet
+    const showStartQuickActions = activeInput === 'start' && !isStartConfirmed
+
+    // Handle background press to dismiss keyboard and blur
+    const handleBackgroundPress = () => {
+        Keyboard.dismiss()
+        onInputBlur()
+    }
 
     return (
         <Animated.View
@@ -68,32 +100,85 @@ export const RouteInputPanel: React.FC<RouteInputPanelProps> = ({
 
             {/* Input Fields */}
             <View style={styles.inputsRow}>
-                <RouteTimeline/>
+                <RouteTimeline
+                    isStartConfirmed={isStartConfirmed}
+                    isDestinationConfirmed={isDestinationConfirmed}
+                />
                 <View style={styles.inputStack}>
-                    <LocationInput
-                        icon={<Navigation size={18} color="#2563eb"/>}
-                        value={startValue}
-                        placeholder="Startpunkt"
-                        isActive={activeInput === 'start'}
-                        onChangeText={onStartChange}
-                        onFocus={() => onInputFocus('start')}
-                        showClearButton={activeInput === 'start' && startValue !== DEFAULT_START_LOCATION}
-                        onClear={onResetStart}
-                    />
-                    <LocationInput
-                        icon={<MapPin size={18} color="#111111"/>}
-                        value={destinationValue}
-                        placeholder="Wohin möchtest du?"
-                        isActive={activeInput === 'destination'}
-                        onChangeText={onDestinationChange}
-                        onFocus={() => onInputFocus('destination')}
-                        showClearButton={Boolean(destinationValue)}
-                        onClear={() => onDestinationChange('')}
-                        returnKeyType="search"
-                        isDestination
-                    />
+                    {/* Start Input - Show as Chip when confirmed AND not editing */}
+                    {(isUsingCurrentLocation || selectedStart) && activeInput !== 'start' ? (
+                        <SelectedPlaceChip
+                            icon={
+                                isUsingCurrentLocation
+                                    ? <Locate size={18} color="#2563eb"/>
+                                    : <Navigation size={18} color="#2563eb"/>
+                            }
+                            label={isUsingCurrentLocation ? 'Aktueller Standort' : (selectedStart?.label ?? '')}
+                            subtitle={isUsingCurrentLocation ? 'GPS-Position' : selectedStart?.subtitle}
+                            onEdit={() => onInputFocus('start')}
+                            onClear={onClearStart}
+                            variant="start"
+                        />
+                    ) : (
+                        <LocationInput
+                            icon={<Search size={18} color="#9ca3af"/>}
+                            value={startValue}
+                            placeholder="Startpunkt suchen..."
+                            isActive={activeInput === 'start'}
+                            onChangeText={onStartChange}
+                            onFocus={() => onInputFocus('start')}
+                            showClearButton={startValue.length > 0}
+                            onClear={onClearStart}
+                        />
+                    )}
+
+                    {/* Destination Input - Show as Chip when confirmed AND not editing */}
+                    {selectedDestination && activeInput !== 'destination' ? (
+                        <SelectedPlaceChip
+                            icon={<MapPin size={18} color="#111111"/>}
+                            label={selectedDestination.label}
+                            subtitle={selectedDestination.subtitle}
+                            onEdit={() => onInputFocus('destination')}
+                            onClear={onClearDestination}
+                            variant="destination"
+                        />
+                    ) : (
+                        <LocationInput
+                            icon={<Search size={18} color="#9ca3af"/>}
+                            value={destinationValue}
+                            placeholder="Ziel suchen..."
+                            isActive={activeInput === 'destination'}
+                            onChangeText={onDestinationChange}
+                            onFocus={() => onInputFocus('destination')}
+                            showClearButton={destinationValue.length > 0}
+                            onClear={onClearDestination}
+                            returnKeyType="search"
+                            isDestination
+                        />
+                    )}
                 </View>
             </View>
+
+            {/* Quick Actions - Current Location Option */}
+            {showStartQuickActions && (
+                <View style={styles.quickActionsContainer}>
+                    <Pressable
+                        style={({pressed}) => [
+                            styles.quickActionItem,
+                            pressed && styles.quickActionItemPressed
+                        ]}
+                        onPress={onUseCurrentLocation}
+                    >
+                        <View style={styles.quickActionIconContainer}>
+                            <Locate size={20} color="#2563eb"/>
+                        </View>
+                        <View style={styles.quickActionTextContainer}>
+                            <Text style={styles.quickActionTitle}>Aktueller Standort</Text>
+                            <Text style={styles.quickActionSubtitle}>GPS-Position verwenden</Text>
+                        </View>
+                    </Pressable>
+                </View>
+            )}
 
             {/* Suggestions */}
             {showSuggestions && activeInput && (
@@ -104,23 +189,125 @@ export const RouteInputPanel: React.FC<RouteInputPanelProps> = ({
                 />
             )}
 
-            {/* Search Button */}
-            <Pressable style={styles.searchButton} onPress={onSearch}>
-                <Search size={20} color="#ffffff"/>
-                <Text style={styles.searchButtonText}>Suchen</Text>
-            </Pressable>
+            {/* Empty state hint - when typing but no suggestions yet */}
+            {activeInput && isTyping && !isLoading && suggestions.length === 0 && currentInputValue.length >= 2 && (
+                <View style={styles.emptyStateContainer}>
+                    <Text style={styles.emptyStateText}>
+                        Keine Ergebnisse für "{currentInputValue}"
+                    </Text>
+                </View>
+            )}
+
+            {/* Route Info - shown when route is found */}
+            {isSearchingRoute && (
+                <View style={styles.routeInfoContainer}>
+                    <ActivityIndicator size="small" color="#2563eb"/>
+                    <Text style={styles.routeSearchingText}>Route wird berechnet...</Text>
+                </View>
+            )}
+
+            {!isSearchingRoute && route && !activeInput && (
+                <View style={styles.routeInfoContainer}>
+                    <View style={styles.routeInfoRow}>
+                        <View style={styles.routeInfoItem}>
+                            <Clock size={18} color="#2563eb"/>
+                            <Text style={styles.routeInfoValue}>{route.duration}</Text>
+                        </View>
+                        <View style={styles.routeInfoDivider}/>
+                        <View style={styles.routeInfoItem}>
+                            <Route size={18} color="#6b7280"/>
+                            <Text style={styles.routeInfoValue}>{route.distance}</Text>
+                        </View>
+                    </View>
+                </View>
+            )}
+
+            {/* Dismissable overlay when input is active */}
+            {activeInput && (
+                <Pressable
+                    style={styles.dismissOverlay}
+                    onPress={handleBackgroundPress}
+                />
+            )}
         </Animated.View>
     )
 }
 
 // Sub-components
 
-const RouteTimeline: React.FC = () => (
+interface RouteTimelineProps {
+    isStartConfirmed: boolean
+    isDestinationConfirmed: boolean
+}
+
+const RouteTimeline: React.FC<RouteTimelineProps> = ({isStartConfirmed, isDestinationConfirmed}) => (
     <View style={styles.timeline}>
-        <View style={styles.startDot}/>
-        <View style={styles.timelineLine}/>
-        <View style={styles.destinationDot}/>
+        <View style={[
+            styles.timelineDot,
+            isStartConfirmed && styles.confirmedStartDot
+        ]}>
+            {isStartConfirmed && <Check size={10} color="#ffffff"/>}
+        </View>
+        <View style={[
+            styles.timelineLine,
+            (isStartConfirmed && isDestinationConfirmed) && styles.timelineLineActive
+        ]}/>
+        <View style={[
+            styles.timelineDot,
+            isDestinationConfirmed && styles.confirmedDestinationDot
+        ]}>
+            {isDestinationConfirmed && <Check size={10} color="#ffffff"/>}
+        </View>
     </View>
+)
+
+interface SelectedPlaceChipProps {
+    icon: React.ReactNode
+    label: string
+    subtitle?: string
+    onEdit: () => void
+    onClear: () => void
+    variant: 'start' | 'destination'
+}
+
+const SelectedPlaceChip: React.FC<SelectedPlaceChipProps> = ({
+                                                                 icon,
+                                                                 label,
+                                                                 subtitle,
+                                                                 onEdit,
+                                                                 onClear,
+                                                                 variant,
+                                                             }) => (
+    <Pressable
+        style={[
+            styles.chipWrapper,
+            variant === 'start' ? styles.chipStart : styles.chipDestination
+        ]}
+        onPress={onEdit}
+    >
+        <View style={[
+            styles.chipIconContainer,
+            variant === 'start' ? styles.chipIconStart : styles.chipIconDestination
+        ]}>
+            {icon}
+        </View>
+        <View style={styles.chipTextContainer}>
+            <Text style={styles.chipLabel} numberOfLines={1}>{label}</Text>
+            {subtitle && (
+                <Text style={styles.chipSubtitle} numberOfLines={1}>{subtitle}</Text>
+            )}
+        </View>
+        <Pressable
+            onPress={(e) => {
+                e.stopPropagation?.()
+                onClear()
+            }}
+            hitSlop={12}
+            style={styles.chipClearButton}
+        >
+            <X size={16} color="#6b7280"/>
+        </Pressable>
+    </Pressable>
 )
 
 interface LocationInputProps {
@@ -134,6 +321,7 @@ interface LocationInputProps {
     onClear: () => void
     returnKeyType?: 'done' | 'search'
     isDestination?: boolean
+    autoFocusOnMount?: boolean
 }
 
 const LocationInput: React.FC<LocationInputProps> = ({
@@ -145,33 +333,53 @@ const LocationInput: React.FC<LocationInputProps> = ({
                                                          onFocus,
                                                          showClearButton,
                                                          onClear,
-                                                         returnKeyType = 'done',
+                                                         returnKeyType = 'search',
                                                          isDestination = false,
-                                                     }) => (
-    <View
-        style={[
-            styles.inputWrapper,
-            isDestination && styles.destinationInputWrapper,
-            isActive && styles.activeInputWrapper,
-        ]}
-    >
-        {icon}
-        <TextInput
-            style={styles.input}
-            value={value}
-            onChangeText={onChangeText}
-            placeholder={placeholder}
-            placeholderTextColor="#9ca3af"
-            returnKeyType={returnKeyType}
-            onFocus={onFocus}
-        />
-        {showClearButton && (
-            <Pressable onPress={onClear}>
-                <X size={18} color="#9ca3af"/>
-            </Pressable>
-        )}
-    </View>
-)
+                                                         autoFocusOnMount = false,
+                                                     }) => {
+    const inputRef = useRef<TextInput>(null)
+
+    // Auto-focus when becoming active or on mount if requested
+    useEffect(() => {
+        if (isActive || autoFocusOnMount) {
+            // Small delay to ensure the component is fully mounted
+            const timer = setTimeout(() => {
+                inputRef.current?.focus()
+            }, 50)
+            return () => clearTimeout(timer)
+        }
+    }, [isActive, autoFocusOnMount])
+
+    return (
+        <Pressable
+            style={[
+                styles.inputWrapper,
+                isActive && styles.activeInputWrapper,
+            ]}
+            onPress={() => {
+                onFocus()
+                inputRef.current?.focus()
+            }}
+        >
+            {icon}
+            <TextInput
+                ref={inputRef}
+                style={styles.input}
+                value={value}
+                onChangeText={onChangeText}
+                placeholder={placeholder}
+                placeholderTextColor="#9ca3af"
+                returnKeyType={returnKeyType}
+                onFocus={onFocus}
+            />
+            {showClearButton && (
+                <Pressable onPress={onClear} hitSlop={8}>
+                    <X size={18} color="#9ca3af"/>
+                </Pressable>
+            )}
+        </Pressable>
+    )
+}
 
 interface SuggestionsListProps {
     suggestions: GooglePlacePrediction[]
@@ -184,50 +392,40 @@ const SuggestionsList: React.FC<SuggestionsListProps> = ({
                                                              isLoading,
                                                              onSelect,
                                                          }) => (
-
     <View style={styles.suggestionsContainer}>
-        {
-            isLoading && (
-                <View style={styles.loadingContainer}>
-                    <ActivityIndicator size="small" color="#2563eb"/>
-                </View>
-            )
-        }
-
-        {
-            !isLoading && suggestions.length === 0 && (
-                <View style={styles.emptySuggestionsContainer}>
-                    <Text style={styles.emptySuggestionsText}>
-                        Keine Vorschläge gefunden
-                    </Text>
-                </View>
-            )
-        }
-
-        {
-            suggestions.map((prediction) => (
-                <Pressable key={prediction.place_id}
-                           style={styles.suggestionItem}
-                           onPress={() => onSelect(prediction)}>
-
-                    <MapPin size={16} color="#8b8b8b"/>
+        {isLoading ? (
+            <View style={styles.loadingContainer}>
+                <ActivityIndicator size="small" color="#2563eb"/>
+                <Text style={styles.loadingText}>Suche...</Text>
+            </View>
+        ) : (
+            suggestions.map((prediction, index) => (
+                <Pressable
+                    key={prediction.place_id}
+                    style={({pressed}) => [
+                        styles.suggestionItem,
+                        pressed && styles.suggestionItemPressed,
+                        index === suggestions.length - 1 && styles.suggestionItemLast
+                    ]}
+                    onPress={() => onSelect(prediction)}
+                >
+                    <View style={styles.suggestionIconContainer}>
+                        <MapPin size={16} color="#6b7280"/>
+                    </View>
 
                     <View style={styles.suggestionTextContainer}>
-                        <Text style={styles.suggestionTitle}>
+                        <Text style={styles.suggestionTitle} numberOfLines={1}>
                             {prediction.structured_formatting.main_text}
                         </Text>
-
-                        {
-                            prediction.structured_formatting.secondary_text && (
-                                <Text style={styles.suggestionSubtitle}>
-                                    {prediction.structured_formatting.secondary_text}
-                                </Text>
-                            )
-                        }
+                        {prediction.structured_formatting.secondary_text && (
+                            <Text style={styles.suggestionSubtitle} numberOfLines={1}>
+                                {prediction.structured_formatting.secondary_text}
+                            </Text>
+                        )}
                     </View>
                 </Pressable>
             ))
-        }
+        )}
     </View>
 )
 
@@ -268,11 +466,19 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         paddingVertical: 14,
     },
-    startDot: {
-        width: 12,
-        height: 12,
-        borderRadius: 6,
+    timelineDot: {
+        width: 20,
+        height: 20,
+        borderRadius: 10,
+        backgroundColor: '#e5e7eb',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    confirmedStartDot: {
         backgroundColor: '#2563eb',
+    },
+    confirmedDestinationDot: {
+        backgroundColor: '#111111',
     },
     timelineLine: {
         flex: 1,
@@ -280,11 +486,8 @@ const styles = StyleSheet.create({
         backgroundColor: '#e5e7eb',
         marginVertical: 4,
     },
-    destinationDot: {
-        width: 12,
-        height: 12,
-        borderRadius: 6,
-        backgroundColor: '#111111',
+    timelineLineActive: {
+        backgroundColor: '#22c55e',
     },
     inputStack: {
         flex: 1,
@@ -301,9 +504,6 @@ const styles = StyleSheet.create({
         borderWidth: 2,
         borderColor: 'transparent',
     },
-    destinationInputWrapper: {
-        backgroundColor: '#f9fafb',
-    },
     activeInputWrapper: {
         borderColor: '#2563eb',
         backgroundColor: '#ffffff',
@@ -313,6 +513,103 @@ const styles = StyleSheet.create({
         fontSize: 15,
         color: '#111111',
     },
+    // Chip Styles
+    chipWrapper: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderRadius: 14,
+        paddingLeft: 4,
+        paddingRight: 10,
+        height: 50,
+        gap: 10,
+    },
+    chipStart: {
+        backgroundColor: '#eff6ff',
+    },
+    chipDestination: {
+        backgroundColor: '#f0fdf4',
+    },
+    chipIconContainer: {
+        width: 42,
+        height: 42,
+        borderRadius: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    chipIconStart: {
+        backgroundColor: '#dbeafe',
+    },
+    chipIconDestination: {
+        backgroundColor: '#dcfce7',
+    },
+    chipTextContainer: {
+        flex: 1,
+    },
+    chipLabel: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#111111',
+    },
+    chipSubtitle: {
+        fontSize: 12,
+        color: '#6b7280',
+        marginTop: 1,
+    },
+    chipClearButton: {
+        padding: 6,
+    },
+    // Empty State
+    emptyStateContainer: {
+        marginTop: 12,
+        paddingVertical: 16,
+        paddingHorizontal: 16,
+        backgroundColor: '#f9fafb',
+        borderRadius: 14,
+        alignItems: 'center',
+    },
+    emptyStateText: {
+        fontSize: 14,
+        color: '#6b7280',
+    },
+    // Quick Actions Styles
+    quickActionsContainer: {
+        marginTop: 12,
+        backgroundColor: '#f9fafb',
+        borderRadius: 14,
+        overflow: 'hidden',
+    },
+    quickActionItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 14,
+        paddingHorizontal: 14,
+        gap: 12,
+    },
+    quickActionItemPressed: {
+        backgroundColor: '#eff6ff',
+    },
+    quickActionIconContainer: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        backgroundColor: '#dbeafe',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    quickActionTextContainer: {
+        flex: 1,
+    },
+    quickActionTitle: {
+        fontSize: 15,
+        fontWeight: '600',
+        color: '#111111',
+    },
+    quickActionSubtitle: {
+        fontSize: 13,
+        color: '#6b7280',
+        marginTop: 2,
+    },
+    // Suggestions Styles
     suggestionsContainer: {
         marginTop: 12,
         backgroundColor: '#f9fafb',
@@ -320,26 +617,38 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
     },
     loadingContainer: {
-        padding: 12,
+        flexDirection: 'row',
+        padding: 16,
         alignItems: 'center',
+        justifyContent: 'center',
+        gap: 10,
     },
-    emptySuggestionsContainer: {
-        paddingVertical: 14,
-        paddingHorizontal: 14,
-        alignItems: 'center',
-    },
-    emptySuggestionsText: {
+    loadingText: {
         fontSize: 14,
         color: '#6b7280',
     },
     suggestionItem: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingVertical: 14,
+        paddingVertical: 12,
         paddingHorizontal: 14,
         gap: 12,
         borderBottomWidth: 1,
-        borderBottomColor: '#f3f4f6',
+        borderBottomColor: '#e5e7eb',
+    },
+    suggestionItemPressed: {
+        backgroundColor: '#eff6ff',
+    },
+    suggestionItemLast: {
+        borderBottomWidth: 0,
+    },
+    suggestionIconContainer: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        backgroundColor: '#e5e7eb',
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     suggestionTextContainer: {
         flex: 1,
@@ -354,19 +663,48 @@ const styles = StyleSheet.create({
         color: '#6b7280',
         marginTop: 2,
     },
-    searchButton: {
+    // Route Info Styles
+    routeInfoContainer: {
+        marginTop: 16,
+        backgroundColor: '#f0fdf4',
+        borderRadius: 14,
+        padding: 16,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#111111',
-        borderRadius: 14,
-        height: 52,
-        marginTop: 16,
+        gap: 10,
+    },
+    routeSearchingText: {
+        fontSize: 14,
+        color: '#6b7280',
+    },
+    routeInfoRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 20,
+    },
+    routeInfoItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
         gap: 8,
     },
-    searchButtonText: {
-        color: '#ffffff',
+    routeInfoValue: {
         fontSize: 16,
         fontWeight: '600',
+        color: '#111111',
+    },
+    routeInfoDivider: {
+        width: 1,
+        height: 24,
+        backgroundColor: '#d1d5db',
+    },
+    // Dismiss overlay
+    dismissOverlay: {
+        position: 'absolute',
+        top: '100%',
+        left: -20,
+        right: -20,
+        height: 2000,
+        backgroundColor: 'transparent',
     },
 })

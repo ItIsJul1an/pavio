@@ -1,4 +1,4 @@
-import {useState, useEffect, useCallback, RefObject} from 'react'
+import {useState, useEffect, useCallback, RefObject, useRef} from 'react'
 import {Keyboard} from 'react-native'
 import type {LatLng} from 'react-native-maps'
 import type MapView from 'react-native-maps'
@@ -6,56 +6,82 @@ import {GooglePlacePrediction, InputField, PlaceSuggestion} from '../shared/type
 import {DEFAULT_START_LOCATION} from '../shared/constants/mapConstants'
 import useDebounce from './useDebounce'
 import {googlePlacesService} from '../lib/googlePlacesService'
+import {RouteInfo} from "../shared/types/routeInfo";
 
 interface UsePlacesSearchOptions {
     debounceDelay?: number
+    routeSearchDelay?: number
     mapRef?: RefObject<MapView | null>
 }
 
 interface UsePlacesSearchReturn {
-    // Input states
+    // Input states (for search query)
     startValue: string
     destinationValue: string
     setStartValue: (value: string) => void
     setDestinationValue: (value: string) => void
 
+    // Current location state
+    isUsingCurrentLocation: boolean
+
     // Active input management
     activeInput: InputField | null
     setActiveInput: (input: InputField | null) => void
+    blurInput: () => void
 
     // Suggestions
     suggestions: GooglePlacePrediction[]
     isLoading: boolean
 
-    // Selected destination
+    // Selected places (confirmed selections)
+    selectedStart: PlaceSuggestion | null
     selectedDestination: PlaceSuggestion | null
+
+    // Route
+    route: RouteInfo | null
+    isSearchingRoute: boolean
 
     // Actions
     selectPrediction: (prediction: GooglePlacePrediction, inputType: InputField) => Promise<void>
     selectQuickDestination: (place: PlaceSuggestion) => void
     clearSuggestions: () => void
-    resetToCurrentLocation: () => void
+    useCurrentLocation: () => void
+    clearRoute: () => void
+    clearStart: () => void
+    clearDestination: () => void
 }
 
 const usePlacesSearch = (
     options: UsePlacesSearchOptions = {}
 ): UsePlacesSearchReturn => {
 
-    const {debounceDelay = 300, mapRef} = options
+    const {debounceDelay = 300, routeSearchDelay = 800, mapRef} = options
 
-    // Input states
-    const [startValue, setStartValue] = useState(DEFAULT_START_LOCATION)
+    // Input states - these are ONLY for search queries, not confirmed values
+    const [startValue, setStartValue] = useState('')
     const [destinationValue, setDestinationValue] = useState('')
     const [activeInput, setActiveInput] = useState<InputField | null>(null)
+
+    // Track if user selected "Current Location"
+    const [isUsingCurrentLocation, setIsUsingCurrentLocation] = useState(false)
 
     // Suggestions state
     const [suggestions, setSuggestions] = useState<GooglePlacePrediction[]>([])
     const [isLoading, setIsLoading] = useState(false)
 
-    // Selected destination
+    // Selected places with coordinates - these are the CONFIRMED selections
+    const [selectedStart, setSelectedStart] = useState<PlaceSuggestion | null>(null)
     const [selectedDestination, setSelectedDestination] = useState<PlaceSuggestion | null>(null)
 
-    // Debounced values
+    // Route state
+    const [route, setRoute] = useState<RouteInfo | null>(null)
+    const [isSearchingRoute, setIsSearchingRoute] = useState(false)
+
+    // Track last searched route to prevent duplicate searches
+    const lastRouteSearchRef = useRef<string | null>(null)
+    const isSearchingRef = useRef(false)
+
+    // Debounced values for autocomplete
     const debouncedStart = useDebounce(startValue, debounceDelay)
     const debouncedDestination = useDebounce(destinationValue, debounceDelay)
 
@@ -64,7 +90,7 @@ const usePlacesSearch = (
         const fetchSuggestions = async () => {
             let query = ''
 
-            if (activeInput === 'start' && debouncedStart !== DEFAULT_START_LOCATION) {
+            if (activeInput === 'start') {
                 query = debouncedStart
             } else if (activeInput === 'destination') {
                 query = debouncedDestination
@@ -84,6 +110,68 @@ const usePlacesSearch = (
         fetchSuggestions()
     }, [debouncedStart, debouncedDestination, activeInput])
 
+    // Auto-search route when both start and destination are CONFIRMED
+    useEffect(() => {
+        const searchRoute = async () => {
+            // Need either selectedStart or currentLocation, plus destination
+            const hasStart = selectedStart !== null || isUsingCurrentLocation
+            const hasDestination = selectedDestination !== null
+
+            if (!hasStart || !hasDestination) {
+                console.log('[Route] Missing start or destination', {hasStart, hasDestination})
+                return
+            }
+
+            // Create a unique key for this route search
+            const startKey = isUsingCurrentLocation ? 'current' : selectedStart?.id
+            const routeKey = `${startKey}-${selectedDestination.id}`
+
+            // Skip if we already searched for this exact route or currently searching
+            if (lastRouteSearchRef.current === routeKey || isSearchingRef.current) {
+                console.log('[Route] Skipping duplicate search', routeKey)
+                return
+            }
+
+            console.log('[Route] Starting route search', routeKey)
+            lastRouteSearchRef.current = routeKey
+            isSearchingRef.current = true
+            setIsSearchingRoute(true)
+
+            // Determine origin - either coordinates or "current location" string for Google
+            const origin = isUsingCurrentLocation
+                ? 'current+location'
+                : selectedStart!.coordinate
+
+            console.log('[Route] Searching from', origin, 'to', selectedDestination.coordinate)
+
+            const routeResult = await googlePlacesService.getDirections(
+                origin,
+                selectedDestination.coordinate
+            )
+
+            console.log('[Route] Result:', routeResult ? 'Found route' : 'No route found')
+
+            if (routeResult) {
+                setRoute(routeResult)
+
+                // Fit map to show entire route
+                if (mapRef?.current && routeResult.coordinates.length > 0) {
+                    mapRef.current.fitToCoordinates(routeResult.coordinates, {
+                        edgePadding: {top: 200, right: 50, bottom: 200, left: 50},
+                        animated: true,
+                    })
+                }
+            }
+
+            setIsSearchingRoute(false)
+            isSearchingRef.current = false
+        }
+
+        // Debounce the route search
+        const timeoutId = setTimeout(searchRoute, routeSearchDelay)
+        return () => clearTimeout(timeoutId)
+    }, [selectedStart, selectedDestination, isUsingCurrentLocation, mapRef, routeSearchDelay])
+
     const animateMapToCoordinate = useCallback(
         (coordinate: LatLng) => {
             mapRef?.current?.animateToRegion(
@@ -96,20 +184,23 @@ const usePlacesSearch = (
             )
         }, [mapRef])
 
+    // Select a prediction from suggestions - this CONFIRMS the selection
     const selectPrediction = useCallback(
         async (prediction: GooglePlacePrediction, inputType: InputField) => {
-            const mainText = prediction.structured_formatting.main_text
+            const place = await googlePlacesService.predictionToSuggestion(prediction)
+
+            if (!place) return
 
             if (inputType === 'start') {
-                setStartValue(mainText)
+                setSelectedStart(place)
+                setStartValue('') // Clear search query
+                setIsUsingCurrentLocation(false)
+                lastRouteSearchRef.current = null
             } else {
-                setDestinationValue(mainText)
-
-                const place = await googlePlacesService.predictionToSuggestion(prediction)
-                if (place) {
-                    setSelectedDestination(place)
-                    animateMapToCoordinate(place.coordinate)
-                }
+                setSelectedDestination(place)
+                setDestinationValue('') // Clear search query
+                animateMapToCoordinate(place.coordinate)
+                lastRouteSearchRef.current = null
             }
 
             setActiveInput(null)
@@ -120,9 +211,10 @@ const usePlacesSearch = (
     const selectQuickDestination = useCallback(
         (place: PlaceSuggestion) => {
             setSelectedDestination(place)
-            setDestinationValue(place.label)
+            setDestinationValue('')
             setActiveInput(null)
             setSuggestions([])
+            lastRouteSearchRef.current = null
             animateMapToCoordinate(place.coordinate)
         }, [animateMapToCoordinate])
 
@@ -131,24 +223,96 @@ const usePlacesSearch = (
         setActiveInput(null)
     }, [])
 
-    const resetToCurrentLocation = useCallback(() => {
-        setStartValue(DEFAULT_START_LOCATION)
+    // Blur input - dismiss keyboard and clear active state
+    const blurInput = useCallback(() => {
+        setActiveInput(null)
+        setSuggestions([])
+        Keyboard.dismiss()
     }, [])
+
+    const useCurrentLocation = useCallback(() => {
+        setSelectedStart(null)
+        setStartValue('')
+        setIsUsingCurrentLocation(true)
+        setActiveInput(null)
+        setSuggestions([])
+        lastRouteSearchRef.current = null
+        Keyboard.dismiss()
+    }, [])
+
+    // Clear start selection completely
+    const clearStart = useCallback(() => {
+        setSelectedStart(null)
+        setStartValue('')
+        setIsUsingCurrentLocation(false)
+        setRoute(null)
+        lastRouteSearchRef.current = null
+    }, [])
+
+    // Clear destination selection completely
+    const clearDestination = useCallback(() => {
+        setSelectedDestination(null)
+        setDestinationValue('')
+        setRoute(null)
+        lastRouteSearchRef.current = null
+    }, [])
+
+    const clearRoute = useCallback(() => {
+        setRoute(null)
+        setSelectedStart(null)
+        setSelectedDestination(null)
+        setStartValue('')
+        setDestinationValue('')
+        setIsUsingCurrentLocation(false)
+        lastRouteSearchRef.current = null
+    }, [])
+
+    // Handle start value change - only updates search query, doesn't affect selection
+    const handleSetStartValue = useCallback((value: string) => {
+        setStartValue(value)
+        // If user starts typing again, clear the previous selection
+        if (value && (selectedStart || isUsingCurrentLocation)) {
+            setSelectedStart(null)
+            setIsUsingCurrentLocation(false)
+            setRoute(null)
+            lastRouteSearchRef.current = null
+        }
+    }, [selectedStart, isUsingCurrentLocation])
+
+    // Handle destination value change - only updates search query
+    const handleSetDestinationValue = useCallback((value: string) => {
+        setDestinationValue(value)
+        // If user starts typing again, clear the previous selection
+        if (value && selectedDestination) {
+            setSelectedDestination(null)
+            setRoute(null)
+            lastRouteSearchRef.current = null
+        }
+    }, [selectedDestination])
+
 
     return {
         startValue,
         destinationValue,
-        setStartValue,
-        setDestinationValue,
+        setStartValue: handleSetStartValue,
+        setDestinationValue: handleSetDestinationValue,
+        isUsingCurrentLocation,
         activeInput,
         setActiveInput,
+        blurInput,
         suggestions,
         isLoading,
+        selectedStart,
         selectedDestination,
+        route,
+        isSearchingRoute,
         selectPrediction,
         selectQuickDestination,
         clearSuggestions,
-        resetToCurrentLocation,
+        useCurrentLocation,
+        clearRoute,
+        clearStart,
+        clearDestination
     }
 }
 

@@ -5,7 +5,6 @@ import {
     Pressable,
     StyleSheet,
     Platform,
-    Keyboard,
 } from 'react-native'
 import {StatusBar} from 'expo-status-bar'
 import {useNavigation} from 'expo-router'
@@ -13,11 +12,11 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import MapView, {
     Marker,
     Polygon,
+    Polyline,
     PROVIDER_GOOGLE,
     PROVIDER_DEFAULT,
 } from 'react-native-maps'
 import {Search} from 'lucide-react-native'
-
 import {Drawer} from '../../components/ui/drawer/drawer'
 import useRouteOverlay from '../../hooks/useRouteOverlay'
 import usePlacesSearch from '../../hooks/usePlaceSearch'
@@ -59,19 +58,13 @@ const MapScreen = () => {
     // Combined handler for closing overlay
     const handleCloseOverlay = () => {
         placesSearch.clearSuggestions()
+        placesSearch.clearRoute()
         routeOverlay.closeOverlay()
     }
 
     // Handler for selecting quick destination
     const handleSelectQuickDestination = (place: Parameters<typeof placesSearch.selectQuickDestination>[0]) => {
         placesSearch.selectQuickDestination(place)
-        handleCloseOverlay()
-    }
-
-    // Handler for search button
-    const handleSearch = () => {
-        Keyboard.dismiss()
-        // TODO: Implement actual route search logic
     }
 
     return (
@@ -99,13 +92,35 @@ const MapScreen = () => {
                     ))
                 }
 
+                {/* Selected Start Marker (when not using current location) */}
+                {
+                    placesSearch.selectedStart && !placesSearch.isUsingCurrentLocation && (
+                        <Marker coordinate={placesSearch.selectedStart.coordinate}
+                                title={placesSearch.selectedStart.label}
+                                description="Startpunkt"
+                                pinColor='#2563eb'/>
+                    )
+                }
+
                 {/* Selected Destination Marker */}
                 {
                     placesSearch.selectedDestination && (
                         <Marker coordinate={placesSearch.selectedDestination.coordinate}
                                 title={placesSearch.selectedDestination.label}
                                 description={placesSearch.selectedDestination.subtitle}
-                                pinColor='#2563eb'/>
+                                pinColor='#111111'/>
+                    )
+                }
+
+                {/* Route Polyline */}
+                {
+                    placesSearch.route && (
+                        <Polyline
+                            coordinates={placesSearch.route.coordinates}
+                            strokeColor='#2563eb'
+                            strokeWidth={5}
+                            lineDashPattern={[0]}
+                        />
                     )
                 }
 
@@ -136,16 +151,23 @@ const MapScreen = () => {
                                          activeInput={placesSearch.activeInput}
                                          suggestions={placesSearch.suggestions}
                                          isLoading={placesSearch.isLoading}
+                                         isUsingCurrentLocation={placesSearch.isUsingCurrentLocation}
+                                         isSearchingRoute={placesSearch.isSearchingRoute}
+                                         route={placesSearch.route}
+                                         selectedStart={placesSearch.selectedStart}
+                                         selectedDestination={placesSearch.selectedDestination}
                                          onStartChange={placesSearch.setStartValue}
                                          onDestinationChange={placesSearch.setDestinationValue}
                                          onInputFocus={placesSearch.setActiveInput}
+                                         onInputBlur={placesSearch.blurInput}
                                          onSuggestionSelect={placesSearch.selectPrediction}
-                                         onResetStart={placesSearch.resetToCurrentLocation}
-                                         onClose={handleCloseOverlay}
-                                         onSearch={handleSearch}/>
+                                         onUseCurrentLocation={placesSearch.useCurrentLocation}
+                                         onClearStart={placesSearch.clearStart}
+                                         onClearDestination={placesSearch.clearDestination}
+                                         onClose={handleCloseOverlay}/>
 
                         <Drawer ref={routeOverlay.drawerRef}
-                                snapPoints={['10%', '45%', '100%']}
+                                snapPoints={['20%', '45%', '95%']}
                                 initialSnapIndex={0}
                                 visible={routeOverlay.drawerVisible}
                                 onClose={routeOverlay.handleDrawerClose}
@@ -208,7 +230,7 @@ const styles = StyleSheet.create({
         color: '#6b7280',
     },
     drawer: {
-        zIndex: 10,
+        zIndex: 20,
     },
 })
 
