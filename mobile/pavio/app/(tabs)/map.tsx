@@ -1,4 +1,4 @@
-import React, {useRef, useEffect, useMemo} from 'react'
+import React, {useRef, useEffect, useMemo, useState, useCallback} from 'react'
 import {
     View,
     Text,
@@ -9,28 +9,32 @@ import {
 import {StatusBar} from 'expo-status-bar'
 import {useNavigation} from 'expo-router'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
-import MapView, {
+import ClusteredMapView from 'react-native-map-clustering'
+import {
     Marker,
     Polygon,
     Polyline,
     PROVIDER_GOOGLE,
     PROVIDER_DEFAULT,
 } from 'react-native-maps'
+import type MapView from 'react-native-maps'
 import {Search} from 'lucide-react-native'
 import {Drawer, SnapPoint} from '../../components/ui/drawer/drawer'
 import useRouteOverlay from '../../hooks/useRouteOverlay'
 import usePlacesSearch from '../../hooks/usePlaceSearch'
 import {
     CLOSED_AREA_POLYGON,
-    CLOSURE_TYPE_COLORS,
     INITIAL_REGION,
     MOCK_CLOSURES
 } from '../../shared/constants/mapConstants'
 import {RouteInputPanel} from '../../components/form/map/routeInputPanel'
 import {DestinationsDrawerContent} from '../../components/form/map/destinationsDrawerContent'
-import {RouteHazardDrawerContent} from "../../components/form/map/routeHazardDrawerContent";
-import {RouteSummaryDrawerContent} from "../../components/form/map/routeSummaryDrawerContent";
-import {AnimatedDrawerContentSwitcher} from "../../components/form/map/animatedDrawerContentSwitcher";
+import {RouteHazardDrawerContent} from "../../components/form/map/routeHazardDrawerContent"
+import {RouteSummaryDrawerContent} from "../../components/form/map/routeSummaryDrawerContent"
+import {AnimatedDrawerContentSwitcher} from "../../components/form/map/animatedDrawerContentSwitcher"
+import {Closures} from "../../shared/types/closures"
+import {ClosureMarker} from "../../components/ui/map/marker/closureMarker"
+import {ClusterMarker} from "../../components/ui/map/marker/clusterMarker"
 
 const PROVIDER = Platform.OS === 'android' ? PROVIDER_GOOGLE : PROVIDER_DEFAULT
 
@@ -39,6 +43,8 @@ const MapScreen = () => {
     const navigation = useNavigation()
     const insets = useSafeAreaInsets()
     const mapRef = useRef<MapView | null>(null)
+
+    const [selectedClosure, setSelectedClosure] = useState<Closures | null>(null)
 
     // Custom hooks for clean separation of concerns
     const routeOverlay = useRouteOverlay()
@@ -98,6 +104,38 @@ const MapScreen = () => {
         console.log('[Route] Save route')
     }
 
+    const handleClosurePress = useCallback((closure: Closures) => {
+        setSelectedClosure(closure)
+        // TODO: Optionally open a bottom sheet with closure details
+    }, [])
+
+    // Custom cluster render function
+    const renderCluster = useCallback((cluster: any) => {
+        const {id, geometry, properties} = cluster
+        const {point_count: pointCount} = properties
+
+        return (
+            <ClusterMarker
+                key={`cluster-${id}`}
+                coordinate={{
+                    latitude: geometry.coordinates[1],
+                    longitude: geometry.coordinates[0],
+                }}
+                pointCount={pointCount}
+                onPress={() => {
+                    // Zoom in auf den Cluster
+                    const region = {
+                        latitude: geometry.coordinates[1],
+                        longitude: geometry.coordinates[0],
+                        latitudeDelta: 0.01,
+                        longitudeDelta: 0.01,
+                    }
+                    mapRef.current?.animateToRegion(region, 300)
+                }}
+            />
+        )
+    }, [])
+
     const renderDrawerContent = () => {
         if (placesSearch.route && activeDrawerKey === 'routeHazard') {
             return (
@@ -128,24 +166,34 @@ const MapScreen = () => {
         <View style={styles.container}>
             <StatusBar style='dark' translucent backgroundColor='transparent'/>
 
-            {/* Map */}
-            <MapView ref={mapRef}
-                     style={styles.map}
-                     provider={PROVIDER}
-                     initialRegion={INITIAL_REGION}
-                     showsUserLocation
-                     showsMyLocationButton>
+            {/* Clustered Map */}
+            <ClusteredMapView ref={mapRef}
+                              style={styles.map}
+                              provider={PROVIDER}
+                              initialRegion={INITIAL_REGION}
+                              showsUserLocation
+                              showsMyLocationButton
+                // Clustering-Optionen
+                              clusterColor="#0D0221"
+                              clusterTextColor="#ffffff"
+                              clusterFontFamily="System"
+                              radius={13}
+                              maxZoom={20}
+                              minZoom={1}
+                              minPoints={2}
+                              extent={512}
+                              nodeSize={64}
+                              renderCluster={renderCluster}
+                              animationEnabled={true}
+                              preserveClusterPressBehavior={false}>
                 {/* Closure Markers */}
                 {
                     MOCK_CLOSURES.map((closure) => (
-                        <Marker
-                            key={closure.id}
-                            coordinate={closure.coordinate}
-                            title={closure.title}
-                            description={closure.description}
-                            pinColor={CLOSURE_TYPE_COLORS[closure.type]}
-                            tracksViewChanges={false}
-                        />
+                        <ClosureMarker key={closure.id}
+                                       closure={closure}
+                                       coordinate={closure.coordinate}
+                                       isSelected={selectedClosure?.id === closure.id}
+                                       onPress={handleClosurePress}/>
                     ))
                 }
 
@@ -186,7 +234,7 @@ const MapScreen = () => {
                          fillColor='rgba(220, 38, 38, 0.2)'
                          strokeColor='#dc2626'
                          strokeWidth={2}/>
-            </MapView>
+            </ClusteredMapView>
 
             {/* Search Bar (collapsed state) */}
             {
