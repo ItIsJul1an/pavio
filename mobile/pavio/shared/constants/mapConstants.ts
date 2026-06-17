@@ -1,6 +1,6 @@
 import type {Region, LatLng} from 'react-native-maps'
 import type {PlaceSuggestion} from '../types/placesSearch'
-import type {Closures, ClosureType} from '../types/closures'
+import type {ClosureMarkerConfig, Closures, ClosureType} from '../types/closures'
 
 const INITIAL_REGION: Region = {
     latitude: 48.3675,
@@ -9,11 +9,78 @@ const INITIAL_REGION: Region = {
     longitudeDelta: 0.02,
 }
 
-const CLOSURE_TYPE_COLORS: Record<ClosureType, string> = {
-    construction: '#f59e0b',
-    event: '#8b5cf6',
-    market: '#10b981',
-    other: '#6b7280',
+/**
+ * Closure type configuration for markers
+ * Colors follow the traffic light principle:
+ * - Red tones: High impact (blocked)
+ * - Orange/Yellow: Medium impact (construction, events)
+ * - Green/Blue: Lower impact (markets, recurring)
+ */
+const CLOSURE_MARKER_CONFIG: Record<ClosureType, ClosureMarkerConfig> = {
+    construction: {
+        type: 'construction',
+        icon: '🚧',
+        color: '#f59e0b',
+        backgroundColor: '#fef3c7',
+        borderColor: '#d97706',
+        label: 'Baustelle',
+    },
+    event: {
+        type: 'event',
+        icon: '🎪',
+        color: '#8b5cf6',
+        backgroundColor: '#ede9fe',
+        borderColor: '#7c3aed',
+        label: 'Veranstaltung',
+    },
+    market: {
+        type: 'market',
+        icon: '🍎',
+        color: '#10b981',
+        backgroundColor: '#d1fae5',
+        borderColor: '#059669',
+        label: 'Markt',
+    },
+    parade: {
+        type: 'parade',
+        icon: '🎉',
+        color: '#ec4899',
+        backgroundColor: '#fce7f3',
+        borderColor: '#db2777',
+        label: 'Umzug',
+    },
+    protest: {
+        type: 'protest',
+        icon: '✊',
+        color: '#6366f1',
+        backgroundColor: '#e0e7ff',
+        borderColor: '#4f46e5',
+        label: 'Demo',
+    },
+    filming: {
+        type: 'filming',
+        icon: '🎬',
+        color: '#0ea5e9',
+        backgroundColor: '#e0f2fe',
+        borderColor: '#0284c7',
+        label: 'Dreharbeiten',
+    },
+    emergency: {
+        type: 'emergency',
+        icon: '🚨',
+        color: '#ef4444',
+        backgroundColor: '#fee2e2',
+        borderColor: '#dc2626',
+        label: 'Einsatz',
+    },
+    other: {
+        type: 'other',
+        icon: '⚠️',
+        color: '#6b7280',
+        backgroundColor: '#f3f4f6',
+        borderColor: '#4b5563',
+        label: 'Sonstiges',
+    },
 }
 
 const MOCK_CLOSURES: Closures[] = [
@@ -27,9 +94,9 @@ const MOCK_CLOSURES: Closures[] = [
         remainingLabel: 'Noch 3 Monate',
         source: 'Gemeinde Baden',
         impacts: [
-            {label: 'Auto', status: 'blocked'},
-            {label: 'Bus', status: 'limited'},
-            {label: 'Zu Fuß', status: 'free'},
+            {mode: 'car', label: 'Auto', status: 'blocked'},
+            {mode: 'bike', label: 'Fahrrad', status: 'limited'},
+            {mode: 'walk', label: 'Zu Fuß', status: 'free'},
         ],
     },
     {
@@ -42,9 +109,9 @@ const MOCK_CLOSURES: Closures[] = [
         remainingLabel: 'Dieses Wochenende',
         source: 'Gemeinde Hagenberg',
         impacts: [
-            {label: 'Auto', status: 'blocked'},
-            {label: 'Bus', status: 'limited'},
-            {label: 'Zu Fuß', status: 'free'},
+            {mode: 'car', label: 'Auto', status: 'blocked'},
+            {mode: 'bike', label: 'Fahrrad', status: 'limited'},
+            {mode: 'walk', label: 'Zu Fuß', status: 'free'},
         ],
     },
     {
@@ -56,10 +123,70 @@ const MOCK_CLOSURES: Closures[] = [
         dateRange: 'Jeden Freitag',
         remainingLabel: 'Vormittags',
         source: 'Marktgemeinde',
+        isRecurring: true,
+        recurrencePattern: 'weekly',
         impacts: [
-            {label: 'Auto', status: 'limited'},
-            {label: 'Bus', status: 'free'},
-            {label: 'Zu Fuß', status: 'free'},
+            {mode: 'car', label: 'Auto', status: 'limited'},
+            {mode: 'bike', label: 'Fahrrad', status: 'free'},
+            {mode: 'walk', label: 'Zu Fuß', status: 'free'},
+        ],
+    },
+    {
+        id: '4',
+        title: 'Faschingsumzug',
+        description: 'Der traditionelle Faschingsumzug führt durch die Innenstadt.',
+        type: 'parade',
+        coordinate: {latitude: 48.3655, longitude: 14.5145},
+        dateRange: 'So. 15. Feb',
+        remainingLabel: 'In 2 Wochen',
+        source: 'Faschingsgilde',
+        impacts: [
+            {mode: 'car', label: 'Auto', status: 'blocked'},
+            {mode: 'bike', label: 'Fahrrad', status: 'blocked'},
+            {mode: 'walk', label: 'Zu Fuß', status: 'limited'},
+        ],
+    },
+    {
+        id: '5',
+        title: 'Klimastreik',
+        description: 'Demonstration für mehr Klimaschutz - Route vom Rathaus zum Hauptplatz.',
+        type: 'protest',
+        coordinate: {latitude: 48.3662, longitude: 14.5178},
+        dateRange: 'Fr. 14:00 – 18:00',
+        remainingLabel: 'Diesen Freitag',
+        source: 'Fridays for Future',
+        impacts: [
+            {mode: 'car', label: 'Auto', status: 'limited'},
+            {mode: 'bike', label: 'Fahrrad', status: 'limited'},
+            {mode: 'walk', label: 'Zu Fuß', status: 'free'},
+        ],
+    },
+    {
+        id: '6',
+        title: 'Filmdreh "Tatort"',
+        description: 'Dreharbeiten für eine neue Tatort-Folge. Parkplätze in der Umgebung reserviert.',
+        type: 'filming',
+        coordinate: {latitude: 48.3648, longitude: 14.5135},
+        dateRange: 'Mo – Mi',
+        remainingLabel: 'Noch 2 Tage',
+        source: 'ORF Produktion',
+        impacts: [
+            {mode: 'car', label: 'Auto', status: 'limited'},
+            {mode: 'walk', label: 'Zu Fuß', status: 'free'},
+        ],
+    },
+    {
+        id: '7',
+        title: 'Feuerwehreinsatz',
+        description: 'Großeinsatz der Freiwilligen Feuerwehr - Straße vorübergehend gesperrt.',
+        type: 'emergency',
+        coordinate: {latitude: 48.3672, longitude: 14.5158},
+        remainingLabel: 'Aktuell',
+        source: 'FF Hagenberg',
+        impacts: [
+            {mode: 'car', label: 'Auto', status: 'blocked'},
+            {mode: 'bike', label: 'Fahrrad', status: 'blocked'},
+            {mode: 'walk', label: 'Zu Fuß', status: 'blocked'},
         ],
     },
 ]
@@ -118,7 +245,7 @@ const ROUTE_PANEL_HIDDEN_OFFSET = 360
 
 export {
     INITIAL_REGION,
-    CLOSURE_TYPE_COLORS,
+    CLOSURE_MARKER_CONFIG,
     MOCK_CLOSURES,
     CLOSED_AREA_POLYGON,
     QUICK_DESTINATIONS,
