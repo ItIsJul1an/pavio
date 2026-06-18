@@ -1,6 +1,13 @@
-import type {LatLng} from 'react-native-maps'
-
-type ClosureType = 'construction' | 'event' | 'market' | 'parade' | 'protest' | 'filming' | 'emergency' | 'other'
+type ClosureType =
+    | 'construction'
+    | 'maintenance'
+    | 'alternating_traffic'
+    | 'road_closure'
+    | 'traffic_lights'
+    | 'congestion'
+    | 'event'
+    | 'hazard'
+    | 'other'
 
 type ImpactStatus = 'blocked' | 'limited' | 'free'
 
@@ -12,12 +19,13 @@ interface ClosureImpact {
     status: ImpactStatus
 }
 
-interface Closures {
+interface Closure {
     id: string
     title: string
     description: string
     type: ClosureType
-    coordinate: LatLng
+    latitude: number
+    longitude: number
     /** Polygon coordinates for area closures (optional) */
     polygon?: LatLng[]
     dateRange?: string
@@ -32,6 +40,12 @@ interface Closures {
     isRecurring?: boolean
     /** Recurrence pattern (e.g., 'weekly', 'monthly', ...) */
     recurrencePattern?: string
+    geohash: string
+}
+
+interface LatLng {
+    latitude: number
+    longitude: number
 }
 
 interface ClosureMarkerConfig {
@@ -48,6 +62,7 @@ export {
     ImpactStatus,
     TransportMode,
     ClosureImpact,
-    Closures,
-    ClosureMarkerConfig
+    Closure,
+    ClosureMarkerConfig,
+    LatLng
 }
