@@ -32,7 +32,7 @@ import {DestinationsDrawerContent} from '../../components/form/map/destinationsD
 import {RouteHazardDrawerContent} from "../../components/form/map/routeHazardDrawerContent"
 import {RouteSummaryDrawerContent} from "../../components/form/map/routeSummaryDrawerContent"
 import {AnimatedDrawerContentSwitcher} from "../../components/form/map/animatedDrawerContentSwitcher"
-import {Closures} from "../../shared/types/closures"
+import {Closure} from "../../shared/types/closure"
 import {ClosureMarker} from "../../components/ui/map/marker/closureMarker"
 import {ClusterMarker} from "../../components/ui/map/marker/clusterMarker"
 
@@ -44,7 +44,7 @@ const MapScreen = () => {
     const insets = useSafeAreaInsets()
     const mapRef = useRef<MapView | null>(null)
 
-    const [selectedClosure, setSelectedClosure] = useState<Closures | null>(null)
+    const [selectedClosure, setSelectedClosure] = useState<Closure | null>(null)
 
     // Custom hooks for clean separation of concerns
     const routeOverlay = useRouteOverlay()
@@ -104,7 +104,7 @@ const MapScreen = () => {
         console.log('[Route] Save route')
     }
 
-    const handleClosurePress = useCallback((closure: Closures) => {
+    const handleClosurePress = useCallback((closure: Closure) => {
         setSelectedClosure(closure)
         // TODO: Optionally open a bottom sheet with closure details
     }, [])
@@ -191,7 +191,7 @@ const MapScreen = () => {
                     MOCK_CLOSURES.map((closure) => (
                         <ClosureMarker key={closure.id}
                                        closure={closure}
-                                       coordinate={closure.coordinate}
+                                       coordinate={{ latitude: closure.latitude, longitude: closure.longitude }}
                                        isSelected={selectedClosure?.id === closure.id}
                                        onPress={handleClosurePress}/>
                     ))
