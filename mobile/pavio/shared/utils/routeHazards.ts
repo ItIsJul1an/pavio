@@ -1,5 +1,5 @@
 import type {LatLng} from 'react-native-maps'
-import type {Closures} from '../types/closures'
+import type {Closure} from '../types/closure'
 
 const EARTH_RADIUS_METERS = 6371000
 const DEFAULT_ROUTE_HAZARD_RADIUS_METERS = 120
@@ -27,7 +27,7 @@ const getDistanceInMeters = (a: LatLng, b: LatLng) => {
 }
 
 const isClosureNearRoute = (
-    closure: Closures,
+    closure: Closure,
     coordinates: LatLng[],
     radiusMeters = DEFAULT_ROUTE_HAZARD_RADIUS_METERS
 ) => {
@@ -38,7 +38,7 @@ const isClosureNearRoute = (
 
 const getClosuresAffectingRoute = (
     coordinates: LatLng[],
-    closures: Closures[],
+    closures: Closure[],
     radiusMeters = DEFAULT_ROUTE_HAZARD_RADIUS_METERS
 ) => {
     if (coordinates.length === 0) return []

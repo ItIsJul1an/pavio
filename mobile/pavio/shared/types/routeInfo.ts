@@ -1,5 +1,5 @@
 import type {LatLng} from 'react-native-maps'
-import type {Closures} from './closures'
+import type {Closure} from './closure'
 
 interface RouteInfo {
     coordinates: LatLng[]
@@ -7,7 +7,7 @@ interface RouteInfo {
     duration: string
     startAddress: string
     endAddress: string
-    affectedClosures?: Closures[]
+    affectedClosures?: Closure[]
     isBlocked?: boolean
 }
 

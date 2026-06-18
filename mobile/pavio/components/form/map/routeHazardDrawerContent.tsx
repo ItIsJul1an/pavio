@@ -2,7 +2,7 @@ import React from 'react'
 import {View, Text, Pressable, StyleSheet, Alert, Share} from 'react-native'
 import {Bookmark, CalendarDays, Construction, MapPin, Navigation, Share2} from 'lucide-react-native'
 import type {RouteInfo} from '../../../shared/types/routeInfo'
-import type {ClosureType, Closures} from '../../../shared/types/closures'
+import type {ClosureType, Closure} from '../../../shared/types/closure'
 import {
     buildRouteHazardShareMessage,
     buildRouteHazardShareTitle,
@@ -28,7 +28,7 @@ const STATUS_LABELS = {
     free: 'Frei',
 }
 
-const getPrimaryClosure = (route: RouteInfo): Closures | null => {
+const getPrimaryClosure = (route: RouteInfo): Closure | null => {
     return route.affectedClosures?.[0] ?? null
 }
 

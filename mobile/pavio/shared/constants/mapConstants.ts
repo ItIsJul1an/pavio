@@ -1,6 +1,6 @@
 import type {Region, LatLng} from 'react-native-maps'
 import type {PlaceSuggestion} from '../types/placesSearch'
-import type {ClosureMarkerConfig, Closures, ClosureType} from '../types/closures'
+import type {ClosureMarkerConfig, Closure, ClosureType} from '../types/closure'
 
 const INITIAL_REGION: Region = {
     latitude: 48.3675,
@@ -83,7 +83,7 @@ const CLOSURE_MARKER_CONFIG: Record<ClosureType, ClosureMarkerConfig> = {
     },
 }
 
-const MOCK_CLOSURES: Closures[] = [
+const MOCK_CLOSURES: Closure[] = [
     {
         id: '1',
         title: 'Sanierung Hauptstraße',

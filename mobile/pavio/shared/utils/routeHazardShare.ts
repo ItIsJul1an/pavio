@@ -1,5 +1,5 @@
 import type {RouteInfo} from '../types/routeInfo'
-import type {ClosureImpact, ClosureType, Closures} from '../types/closures'
+import type {ClosureImpact, ClosureType, Closure} from '../types/closure'
 
 const APP_NAME = 'Pavio'
 const APP_TAGLINE = 'Weg frei? Pavio weiß es.'
@@ -52,7 +52,7 @@ const buildAdditionalHazardsText = (affectedClosuresCount: number): string | nul
 
 interface BuildRouteHazardShareMessageParams {
     route: RouteInfo
-    closure: Closures
+    closure: Closure
     affectedClosuresCount: number
 }
 
@@ -104,7 +104,7 @@ const buildRouteHazardShareMessage = ({
         .join('\n')
 }
 
-const buildRouteHazardShareTitle = (closure: Closures): string => {
+const buildRouteHazardShareTitle = (closure: Closure): string => {
     return `${TYPE_EMOJIS[closure.type]} ${TYPE_LABELS[closure.type]}: ${closure.title}`
 }
 
