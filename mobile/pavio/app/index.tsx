@@ -5,6 +5,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {onAuthStateChanged} from 'firebase/auth';
 import {auth} from '../lib/firebase';
 import LottieView from "lottie-react-native";
+import * as ExpoLocation from 'expo-location'
+import { Linking } from 'react-native'
 
 const { width } = Dimensions.get('window');
 
@@ -54,6 +56,13 @@ export default function HomePage() {
 
     const finish = async () => {
         await AsyncStorage.setItem('hasOnboarded', 'true');
+
+        const { status } = await ExpoLocation.requestForegroundPermissionsAsync();
+
+        if (status !== 'granted') {
+           Linking.openSettings();
+        }
+
         router.replace('/(tabs)/map');
     };
 
