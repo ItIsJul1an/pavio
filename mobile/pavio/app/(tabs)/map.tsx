@@ -36,6 +36,9 @@ import {Closure} from "../../shared/types/closure"
 import {ClosureMarker} from "../../components/ui/map/marker/closureMarker"
 import {ClusterMarker} from "../../components/ui/map/marker/clusterMarker"
 
+import { useUserLocation } from '../../hooks/useUserLocation'
+import LocationPermissionModal from '../../components/ui/modal/LocationPermissionModal'
+
 const PROVIDER = Platform.OS === 'android' ? PROVIDER_GOOGLE : PROVIDER_DEFAULT
 
 const MapScreen = () => {
@@ -45,6 +48,8 @@ const MapScreen = () => {
     const mapRef = useRef<MapView | null>(null)
 
     const [selectedClosure, setSelectedClosure] = useState<Closure | null>(null)
+
+    const { region: userRegion, permissionDenied, loading: locationLoading, retryPermission } = useUserLocation()
 
     // Custom hooks for clean separation of concerns
     const routeOverlay = useRouteOverlay()
@@ -73,6 +78,13 @@ const MapScreen = () => {
             tabBarStyle: routeOverlay.isVisible ? {display: 'none'} : undefined,
         })
     }, [routeOverlay.isVisible, navigation])
+
+    // permission
+    useEffect(() => {
+        if (!locationLoading) {
+            mapRef.current?.animateToRegion(userRegion, 500)
+        }
+    }, [locationLoading, userRegion])
 
     // Combined handler for opening overlay
     const handleOpenOverlay = () => {
@@ -287,6 +299,12 @@ const MapScreen = () => {
                             </AnimatedDrawerContentSwitcher>
                         </Drawer>
                     </View>
+                )
+            }
+            {/* fallback when location permission is denied */}
+            {
+                permissionDenied && (
+                    <LocationPermissionModal onRetry={retryPermission} />
                 )
             }
         </View>

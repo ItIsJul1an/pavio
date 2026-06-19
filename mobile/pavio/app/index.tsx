@@ -54,15 +54,9 @@ export default function HomePage() {
         return () => unsubscribe();
     }, []);
 
+
     const finish = async () => {
         await AsyncStorage.setItem('hasOnboarded', 'true');
-
-        const { status } = await ExpoLocation.requestForegroundPermissionsAsync();
-
-        if (status !== 'granted') {
-           Linking.openSettings();
-        }
-
         router.replace('/(tabs)/map');
     };
 
