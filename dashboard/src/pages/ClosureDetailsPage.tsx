@@ -1,0 +1,352 @@
+import {doc, getDoc, Timestamp} from 'firebase/firestore'
+import {useEffect, useState} from 'react'
+import {useNavigate, useParams} from 'react-router-dom'
+import {auth, db} from '../firebase/firebase'
+import ClosureLocationMap, {type ClosureLocationValue} from "../components/form/map/ClosureLocationMap.tsx";
+
+type ClosureDetail = {
+    id: string
+    title: string
+    type: string
+    description: string
+    startDate: Timestamp
+    endDate: Timestamp
+    createdBy: string
+    createdByEmail?: string
+    address?: string
+    affectedModes?: string[]
+    geometryType?: 'point' | 'line' | 'polygon'
+    latitude?: number
+    longitude?: number
+    coordinates?: {
+        lat: number
+        lng: number
+    }[]
+    photoUrls?: string[]
+    source?: string
+    createdAt?: Timestamp
+    updatedAt?: Timestamp
+}
+
+const typeLabels: Record<string, string> = {
+    construction: 'Baustelle',
+    event: 'Veranstaltung',
+    market: 'Markt',
+    procession: 'Umzug / Prozession',
+    other: 'Sonstiges',
+}
+
+const geometryLabels: Record<string, string> = {
+    point: 'Punkt',
+    line: 'Straßenstück',
+    polygon: 'Fläche',
+}
+
+const affectedModeLabels: Record<string, string> = {
+    car: 'Auto',
+    bike: 'Fahrrad',
+    walk: 'Fußgänger',
+}
+
+type ClosureStatus = 'Aktiv' | 'Geplant' | 'Beendet'
+
+const formatDateTime = (timestamp?: Timestamp) => {
+    if (!timestamp) {
+        return 'Nicht angegeben'
+    }
+
+    return timestamp.toDate().toLocaleString('de-AT', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+    })
+}
+
+const getClosureStatus = (startDate: Timestamp, endDate: Timestamp): ClosureStatus => {
+    const now = new Date()
+    const start = startDate.toDate()
+    const end = endDate.toDate()
+
+    if (now < start) {
+        return 'Geplant'
+    }
+
+    if (now > end) {
+        return 'Beendet'
+    }
+
+    return 'Aktiv'
+}
+
+const getStatusClasses = (status: ClosureStatus) => {
+    switch (status.toLocaleLowerCase()) {
+        case 'aktiv':
+            return 'bg-red-50 text-red-700'
+        case 'geplant':
+            return 'bg-orange-50 text-orange-700'
+        case 'beendet':
+            return 'bg-emerald-50 text-emerald-700'
+        default:
+            return 'bg-pavio-primary/10 text-pavio-primary'
+    }
+}
+
+export function ClosureDetailPage() {
+
+    const {closureId} = useParams()
+    const navigate = useNavigate()
+
+    const [closure, setClosure] = useState<ClosureDetail | null>(null)
+    const [isLoading, setIsLoading] = useState<boolean>(true)
+    const [errorMessage, setErrorMessage] = useState<string>('')
+
+    useEffect(() => {
+        const loadClosure = async () => {
+            if (!closureId) {
+                setErrorMessage('Die Sperre konnte nicht gefunden werden.')
+                setIsLoading(false)
+                return
+            }
+
+            const currentUser = auth.currentUser
+
+            if (!currentUser) {
+                setErrorMessage('Sie müssen eingeloggt sein, um diese Sperre anzuzeigen.')
+                setIsLoading(false)
+                return
+            }
+
+            try {
+                const closureDocument = await getDoc(doc(db, 'closures', closureId))
+
+                if (!closureDocument.exists()) {
+                    setErrorMessage('Diese Sperre existiert nicht oder wurde gelöscht.')
+                    setIsLoading(false)
+                    return
+                }
+
+                const loadedClosure = {
+                    id: closureDocument.id,
+                    ...closureDocument.data(),
+                } as ClosureDetail
+
+                if (loadedClosure.createdBy !== currentUser.uid) {
+                    setErrorMessage('Sie haben keine Berechtigung, diese Sperre anzuzeigen.')
+                    setIsLoading(false)
+                    return
+                }
+
+                setClosure(loadedClosure)
+                setErrorMessage('')
+            } catch (error) {
+                console.error('Fehler beim Laden der Sperre:', error)
+                setErrorMessage('Die Sperre konnte nicht geladen werden.')
+            } finally {
+                setIsLoading(false)
+            }
+        }
+
+        void loadClosure()
+    }, [closureId])
+
+    if (isLoading) {
+        return (
+            <section
+                className='rounded-[18px] border border-pavio-border bg-white p-6 shadow-[0_14px_30px_rgba(35,27,50,0.06)]'>
+                <p className='text-sm font-semibold text-pavio-muted'>
+                    Sperre wird geladen...
+                </p>
+            </section>
+        )
+    }
+
+    if (errorMessage || !closure) {
+        return (
+            <section className='grid gap-4'>
+                <button
+                    className='w-fit rounded-xl border border-pavio-border bg-white px-4 py-3 text-sm font-bold text-[#5d5669] transition hover:bg-[#fbfafc]'
+                    type='button'
+                    onClick={() => navigate('/sperren')}
+                >
+                    Zurück zur Übersicht
+                </button>
+
+                <section
+                    className='rounded-[18px] border border-pavio-border bg-white p-6 shadow-[0_14px_30px_rgba(35,27,50,0.06)]'>
+                    <p className='text-sm font-semibold text-red-600'>
+                        {errorMessage || 'Die Sperre konnte nicht geladen werden.'}
+                    </p>
+                </section>
+            </section>
+        )
+    }
+
+    const status = getClosureStatus(closure.startDate, closure.endDate)
+
+    const locationValue: ClosureLocationValue = {
+        geometryType: closure.geometryType ?? 'point',
+        latitude: closure.latitude ?? null,
+        longitude: closure.longitude ?? null,
+        address: closure.address ?? '',
+        coordinates: closure.coordinates ?? [],
+    }
+
+    return (
+        <section className='grid gap-6'>
+            <div className='flex flex-col gap-5 md:flex-row md:items-center md:justify-between'>
+                <div>
+                    <p className='mb-1 text-sm font-bold uppercase tracking-[0.08em] text-pavio-muted'>
+                        Sperre anzeigen
+                    </p>
+                    <h1 className='text-4xl font-black tracking-[-0.04em] text-pavio-text'>
+                        {closure.title}
+                    </h1>
+                </div>
+
+                <div className='flex flex-wrap gap-3'>
+                    <button
+                        className='rounded-xl border border-pavio-border bg-white px-5 py-3.5 font-bold text-[#5d5669] transition hover:bg-[#fbfafc]'
+                        type='button'
+                        onClick={() => navigate('/sperren')}
+                    >
+                        Zurück
+                    </button>
+
+                    <button
+                        className='rounded-xl bg-pavio-primary px-5 py-3.5 font-bold text-white transition hover:bg-pavio-primary-hover'
+                        type='button'
+                        onClick={() => navigate(`/sperren/${closure.id}/bearbeiten`)}
+                    >
+                        Bearbeiten
+                    </button>
+                </div>
+            </div>
+
+            <section
+                className='grid gap-6 rounded-[18px] border border-pavio-border bg-white p-6 shadow-[0_14px_30px_rgba(35,27,50,0.06)]'>
+                <div className='flex flex-wrap items-center gap-3'>
+                        <span
+                            className='inline-flex rounded-lg bg-[#f4f2f6] px-3 py-1.5 text-xs font-bold text-[#5d5669]'>
+                            {typeLabels[closure.type] ?? closure.type}
+                        </span>
+
+                    <span className={[
+                        'inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-black uppercase tracking-[0.06em]',
+                        getStatusClasses(status),
+                    ].join(' ')}>
+                        <span className='h-1.5 w-1.5 rounded-full bg-current'/>{status}</span>
+                </div>
+
+                <ClosureLocationMap value={locationValue}
+                                    mode='read'
+                                    title={closure.title}/>
+
+                <div className='grid gap-5 md:grid-cols-2'>
+                    <article className='rounded-2xl border border-pavio-border bg-[#fbfafc] p-5'>
+                        <p className='text-xs font-black uppercase tracking-[0.08em] text-pavio-muted'>
+                            Zeitraum
+                        </p>
+                        <p className='mt-2 text-base font-bold text-pavio-text'>
+                            {formatDateTime(closure.startDate)}
+                        </p>
+                        <p className='mt-1 text-sm font-semibold text-pavio-muted'>
+                            bis {formatDateTime(closure.endDate)}
+                        </p>
+                    </article>
+
+                    <article className='rounded-2xl border border-pavio-border bg-[#fbfafc] p-5'>
+                        <p className='text-xs font-black uppercase tracking-[0.08em] text-pavio-muted'>
+                            Ort
+                        </p>
+                        <p className='mt-2 text-base font-bold text-pavio-text'>
+                            {closure.address || 'Kein Ort angegeben'}
+                        </p>
+                        {closure.latitude && closure.longitude && (
+                            <p className='mt-1 text-sm font-semibold text-pavio-muted'>
+                                {closure.latitude.toFixed(5)}, {closure.longitude.toFixed(5)}
+                            </p>
+                        )}
+                    </article>
+                </div>
+
+                <article className='rounded-2xl border border-pavio-border bg-[#fbfafc] p-5'>
+                    <p className='text-xs font-black uppercase tracking-[0.08em] text-pavio-muted'>
+                        Beschreibung
+                    </p>
+                    <p className='mt-3 whitespace-pre-line text-sm font-medium leading-6 text-[#5d5669]'>
+                        {closure.description}
+                    </p>
+                </article>
+
+                <div className='grid gap-5 md:grid-cols-2'>
+                    <article className='rounded-2xl border border-pavio-border bg-[#fbfafc] p-5'>
+                        <p className='text-xs font-black uppercase tracking-[0.08em] text-pavio-muted'>
+                            Betroffene Verkehrsmodi
+                        </p>
+                        <div className='mt-3 flex flex-wrap gap-2'>
+                            {(closure.affectedModes ?? []).length > 0 ? (
+                                closure.affectedModes?.map((mode) => (
+                                    <span
+                                        className='rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-[#5d5669]'
+                                        key={mode}
+                                    >
+                                        {affectedModeLabels[mode] ?? mode}
+                                    </span>
+                                ))
+                            ) : (
+                                <span className='text-sm font-semibold text-pavio-muted'>
+                                    Nicht angegeben
+                                </span>
+                            )}
+                        </div>
+                    </article>
+
+                    <article className='rounded-2xl border border-pavio-border bg-[#fbfafc] p-5'>
+                        <p className='text-xs font-black uppercase tracking-[0.08em] text-pavio-muted'>
+                            Geometrie
+                        </p>
+                        <p className='mt-2 text-base font-bold text-pavio-text'>
+                            {closure.geometryType ? geometryLabels[closure.geometryType] : 'Nicht angegeben'}
+                        </p>
+                        <p className='mt-1 text-sm font-semibold text-pavio-muted'>
+                            {closure.coordinates?.length ?? 0} Punkt{(closure.coordinates?.length ?? 0) === 1 ? '' : 'e'}
+                        </p>
+                    </article>
+                </div>
+
+                {(closure.photoUrls ?? []).length > 0 && (
+                    <section className='grid gap-4'>
+                        <div>
+                            <h2 className='text-xl font-black text-pavio-text'>
+                                Fotos
+                            </h2>
+                            <p className='mt-1 text-sm text-pavio-muted'>
+                                Hochgeladene Bilder zu dieser Sperre.
+                            </p>
+                        </div>
+
+                        <div className='grid gap-4 sm:grid-cols-2 xl:grid-cols-3'>
+                            {closure.photoUrls?.map((photoUrl) => (
+                                <a
+                                    className='overflow-hidden rounded-2xl border border-pavio-border bg-white transition hover:opacity-90'
+                                    href={photoUrl}
+                                    key={photoUrl}
+                                    rel='noreferrer'
+                                    target='_blank'
+                                >
+                                    <img
+                                        className='h-48 w-full object-cover'
+                                        src={photoUrl}
+                                        alt='Foto der Sperre'
+                                    />
+                                </a>
+                            ))}
+                        </div>
+                    </section>
+                )}
+            </section>
+        </section>
+    )
+}

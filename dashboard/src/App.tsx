@@ -5,6 +5,8 @@ import DashboardLayout from './layout/DashboardLayout.tsx'
 import DashboardHomePage from './pages/DashboardHomePage.tsx'
 import {ClosuresPage} from './pages/ClosurePage.tsx'
 import {NewClosurePage} from './pages/NewClosurePage.tsx'
+import {ClosureDetailPage} from './pages/ClosureDetailsPage.tsx'
+import {EditClosurePage} from './pages/EditClosurePage.tsx'
 import SettingsPage from './pages/SettingsPage.tsx'
 
 const App = () => {
@@ -22,6 +24,8 @@ const App = () => {
                 <Route index element={<DashboardHomePage/>}/>
                 <Route path='sperren' element={<ClosuresPage/>}/>
                 <Route path='sperren/neu' element={<NewClosurePage/>}/>
+                <Route path='sperren/:closureId' element={<ClosureDetailPage/>}/>
+                <Route path='sperren/:closureId/bearbeiten' element={<EditClosurePage/>}/>
                 <Route path='einstellungen' element={<SettingsPage/>}/>
             </Route>
 

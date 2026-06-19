@@ -1,9 +1,11 @@
-import {addDoc, collection, Timestamp} from 'firebase/firestore'
-import ngeohash from 'ngeohash'
 import {type FormEvent, useState} from 'react'
+import {addDoc, collection, doc, Timestamp, updateDoc} from 'firebase/firestore'
+import {getDownloadURL, ref, uploadBytes} from 'firebase/storage'
+import ngeohash from 'ngeohash'
 import {z} from 'zod'
-import ClosureLocationPicker, {type ClosureLocationValue} from '../components/form/ClosureLocationPicker'
-import {db} from '../firebase/firebase'
+import ClosurePhotoUpload, {type ClosurePhotoFile} from '../components/form/ClosurePhotoUpload'
+import {auth, db, storage} from '../firebase/firebase'
+import ClosureLocationMap, {type ClosureLocationValue} from "../components/form/map/ClosureLocationMap.tsx";
 
 const closureTypes = [
     'construction',
@@ -79,7 +81,7 @@ const closureSchema = z
 
 type ClosureFormData = z.infer<typeof closureSchema>
 
-type FieldErrors = Partial<Record<keyof ClosureFormData | 'location', string>>
+type FieldErrors = Partial<Record<keyof ClosureFormData | 'location' | 'photos', string>>
 
 export function NewClosurePage() {
     const [title, setTitle] = useState<string>('')
@@ -88,6 +90,7 @@ export function NewClosurePage() {
     const [endDate, setEndDate] = useState<string>('')
     const [description, setDescription] = useState<string>('')
     const [affectedModes, setAffectedModes] = useState<string[]>(['car'])
+    const [photos, setPhotos] = useState<ClosurePhotoFile[]>([])
     const [location, setLocation] = useState<ClosureLocationValue>({
         geometryType: 'point',
         latitude: null,
@@ -99,6 +102,17 @@ export function NewClosurePage() {
     const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
     const [successMessage, setSuccessMessage] = useState<string>('')
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
+
+    const createStorageSafeFileName = (fileName: string) => {
+        const fileExtension = fileName.split('.').pop() ?? 'jpg'
+        const sanitizedBaseName = fileName
+            .replace(/\.[^/.]+$/, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9-_]+/g, '-')
+            .replace(/(^-|-$)/g, '')
+
+        return `${sanitizedBaseName || 'foto'}-${Date.now()}-${Math.random().toString(36).slice(2)}.${fileExtension}`
+    }
 
     const toggleAffectedMode = (mode: 'car' | 'bike' | 'walk') => {
         setAffectedModes((currentModes) => {
@@ -144,10 +158,20 @@ export function NewClosurePage() {
         setIsSubmitting(true)
 
         try {
+            const currentUser = auth.currentUser
+
+            if (!currentUser) {
+                setFieldErrors({
+                    location: 'Sie müssen eingeloggt sein, um eine Sperre zu speichern.',
+                })
+
+                return
+            }
+
             const data = validationResult.data
             const geohash = ngeohash.encode(data.location.latitude, data.location.longitude)
 
-            await addDoc(collection(db, 'closures'), {
+            const closureDocumentRef = await addDoc(collection(db, 'closures'), {
                 title: data.title,
                 type: data.type,
                 description: data.description,
@@ -161,9 +185,32 @@ export function NewClosurePage() {
                 geometryType: data.location.geometryType,
                 coordinates: data.location.coordinates,
                 address: data.location.address,
+                photoUrls: [],
+                createdBy: currentUser.uid,
+                createdByEmail: currentUser.email,
                 createdAt: Timestamp.now(),
                 updatedAt: Timestamp.now(),
             })
+
+            const photoUrls = await Promise.all(
+                photos.map(async (photo) => {
+                    const storagePath = `closures/${closureDocumentRef.id}/photos/${createStorageSafeFileName(photo.file.name)}`
+                    const photoStorageRef = ref(storage, storagePath)
+
+                    await uploadBytes(photoStorageRef, photo.file, {
+                        contentType: photo.file.type,
+                    })
+
+                    return getDownloadURL(photoStorageRef)
+                }),
+            )
+
+            if (photoUrls.length > 0) {
+                await updateDoc(doc(db, 'closures', closureDocumentRef.id), {
+                    photoUrls,
+                    updatedAt: Timestamp.now(),
+                })
+            }
 
             setSuccessMessage('Sperre wurde erfolgreich gespeichert.')
             setTitle('')
@@ -172,6 +219,8 @@ export function NewClosurePage() {
             setEndDate('')
             setDescription('')
             setAffectedModes(['car'])
+            photos.forEach((photo) => URL.revokeObjectURL(photo.previewUrl))
+            setPhotos([])
             setLocation({
                 geometryType: 'point',
                 latitude: null,
@@ -203,11 +252,11 @@ export function NewClosurePage() {
             <section
                 className='rounded-[18px] border border-pavio-border bg-white p-6 shadow-[0_14px_30px_rgba(35,27,50,0.06)]'>
                 <form className='grid gap-8' onSubmit={handleSubmit}>
-                    <ClosureLocationPicker
-                        value={location}
-                        onChange={setLocation}
-                        errorMessage={fieldErrors.location}
-                    />
+                    <ClosureLocationMap value={location}
+                                        mode='write'
+                                        onChange={setLocation}
+                                        errorMessage={fieldErrors.location}
+                                        title={title || 'Sperre'}/>
 
                     <div className='grid gap-5'>
                         <div>
@@ -336,6 +385,10 @@ export function NewClosurePage() {
                                 {fieldErrors.affectedModes}
                             </span>
                         )}
+
+                        <ClosurePhotoUpload value={photos}
+                                            onChange={setPhotos}
+                                            errorMessage={fieldErrors.photos}/>
 
                         {successMessage && (
                             <p className='rounded-xl bg-green-50 px-4 py-3 text-sm font-semibold text-green-700'>
