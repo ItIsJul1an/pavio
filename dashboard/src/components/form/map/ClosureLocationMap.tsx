@@ -7,6 +7,7 @@ import {
     useJsApiLoader,
 } from '@react-google-maps/api'
 import {useMemo, useRef, useState} from 'react'
+import {CircleDot, Pentagon, Route} from 'lucide-react'
 
 type LocationMode = 'point' | 'line' | 'polygon'
 
@@ -41,31 +42,24 @@ const mapContainerStyle = {
 
 const libraries: 'places'[] = ['places']
 
-const polygonCloseDistanceInMeters = 25
-
-const mapOptions: google.maps.MapOptions = {
-    streetViewControl: false,
-    mapTypeControl: false,
-    fullscreenControl: true,
-    clickableIcons: false,
-}
+const polygonCloseDistanceInMeters = 50
 
 const GEOMETRY_MODE_BUTTONS = [
     {
         geometryType: 'point',
-        icon: '⦿',
+        icon: CircleDot,
         title: 'Punkt',
         isActive: (currentGeometryType: LocationMode) => currentGeometryType === 'point',
     },
     {
         geometryType: 'line',
-        icon: '⟷',
+        icon: Route,
         title: 'Straßenstück',
         isActive: (currentGeometryType: LocationMode) => currentGeometryType === 'line',
     },
     {
         geometryType: 'polygon',
-        icon: '⟷',
+        icon: Pentagon,
         title: 'Fläche',
         isActive: (currentGeometryType: LocationMode) => currentGeometryType === 'polygon',
     }
@@ -100,7 +94,9 @@ const ClosureLocationMap = ({
                                 errorMessage,
                                 title = 'Sperre',
                             }: ClosureLocationMapProps) => {
+
     const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null)
+    const searchInputRef = useRef<HTMLInputElement | null>(null)
 
     const [mapCenter, setMapCenter] = useState(defaultCenter)
     const [mapResetVersion, setMapResetVersion] = useState<number>(0)
@@ -273,6 +269,10 @@ const ClosureLocationMap = ({
     }
 
     const clearLocation = () => {
+        setMapResetVersion((currentVersion) => currentVersion + 1)
+
+        if (searchInputRef.current) searchInputRef.current.value = ''
+
         updateValue({
             ...value,
             latitude: null,
@@ -337,8 +337,8 @@ const ClosureLocationMap = ({
                             1. Ort markieren
                         </h2>
                         <p className='mt-1 text-sm text-pavio-muted'>
-                            Suchen Sie nach einer Adresse oder klicken Sie direkt auf die Karte. Für Straßenstücke
-                            mehrere Punkte setzen.
+                            Suchen Sie nach einer Adresse und wählen Sie einen Vorschlag aus. Anschließend können Sie
+                            bei Bedarf weitere Punkte direkt auf der Karte setzen.
                         </p>
                     </div>
                 ) : (
@@ -358,49 +358,60 @@ const ClosureLocationMap = ({
                 className={`overflow-hidden rounded-[18px] border bg-white ${errorMessage ? 'border-red-400' : 'border-pavio-border'}`}>
                 {
                     isWriteMode && (
-                        <div className='flex items-center gap-2 p-3'>
-                            {
-                                GEOMETRY_MODE_BUTTONS.map((geometryModeButton) => (
-                                    <button
-                                        className={`grid h-10 w-10 place-items-center rounded-xl border text-sm font-black transition 
-                                            ${geometryModeButton.isActive(value.geometryType)
-                                            ? 'border-pavio-primary bg-pavio-primary text-white'
-                                            : 'border-pavio-border bg-white text-pavio-text hover:bg-pavio-primary/10'}`}
-                                        key={geometryModeButton.geometryType}
-                                        type='button'
-                                        onClick={() => handleModeChange(geometryModeButton.geometryType)}
-                                        title={geometryModeButton.title}>
+                        <div className='grid gap-3 p-3 lg:flex lg:items-center lg:gap-2'>
+                            <div className='flex shrink-0 items-center gap-2'>
+                                {
+                                    GEOMETRY_MODE_BUTTONS.map((geometryModeButton) => {
+                                        const Icon = geometryModeButton.icon
 
-                                        {geometryModeButton.icon}
-                                    </button>
-                                ))
-                            }
+                                        return (
+                                            <button
+                                                className={`inline-flex h-12 w-12 items-center justify-center rounded-xl border text-sm font-black transition 
+                                                        ${geometryModeButton.isActive(value.geometryType)
+                                                    ? 'border-pavio-primary bg-pavio-primary text-white'
+                                                    : 'border-pavio-border bg-white text-pavio-text hover:bg-pavio-primary/10'}`}
+                                                key={geometryModeButton.geometryType}
+                                                type='button'
+                                                onClick={() => handleModeChange(geometryModeButton.geometryType)}
+                                                title={geometryModeButton.title}>
+                                                <Icon size={18} strokeWidth={2.5}/>
+                                            </button>
+                                        )
+                                    })
+                                }
+                            </div>
 
-                            <Autocomplete onLoad={(autocomplete) => autocompleteRef.current = autocomplete}
-                                          onPlaceChanged={handlePlaceChanged}>
-                                <input className={`w-full flex-1 rounded-xl border border-pavio-border bg-[#fbfafc] px-4 py-3 text-sm 
-                                        text-pavio-text outline-none transition focus:border-pavio-primary focus:ring-4 focus:ring-pavio-primary/10
-                                        ${errorMessage ? 'border-red-400' : 'border-pavio-border'}`}
-                                       placeholder='Adresse suchen...'
-                                       value={value.address ?? null}
-                                       type='text'/>
-                            </Autocomplete>
+                            <div className='min-w-0 lg:flex-1'>
+                                <Autocomplete onLoad={(autocomplete) => autocompleteRef.current = autocomplete}
+                                              onPlaceChanged={handlePlaceChanged}>
+                                    <input ref={searchInputRef}
+                                           className={`h-12 w-full rounded-xl border bg-[#fbfafc] px-4 text-sm 
+                                                text-pavio-text outline-none transition focus:border-pavio-primary focus:ring-4 focus:ring-pavio-primary/10
+                                                ${errorMessage ? 'border-red-400' : 'border-pavio-border'}`}
+                                           placeholder='Adresse suchen...'
+                                           defaultValue={value.address ?? ''}
+                                           required
+                                           type='text'/>
+                                </Autocomplete>
+                            </div>
 
-                            <button
-                                className='rounded-xl border border-pavio-border bg-white px-4 py-2 text-sm font-bold text-[#5d5669] transition hover:bg-[#fbfafc] disabled:cursor-not-allowed disabled:opacity-50'
-                                type='button'
-                                disabled={value.coordinates.length === 0}
-                                onClick={removeLastPoint}>
-                                Letzten Punkt entfernen
-                            </button>
+                            <div className='grid grid-cols-2 gap-2 lg:flex lg:shrink-0 lg:items-center'>
+                                <button
+                                    className='inline-flex h-12 items-center justify-center rounded-xl border border-pavio-border bg-white px-3 text-center text-sm font-bold leading-tight text-[#5d5669] transition hover:bg-[#fbfafc] disabled:cursor-not-allowed disabled:opacity-50 lg:px-4'
+                                    type='button'
+                                    disabled={value.coordinates.length === 0}
+                                    onClick={removeLastPoint}>
+                                    Letzten Punkt entfernen
+                                </button>
 
-                            <button
-                                className='rounded-xl border border-pavio-border bg-white px-4 py-2 text-sm font-bold text-[#5d5669] transition hover:bg-[#fbfafc] disabled:cursor-not-allowed disabled:opacity-50'
-                                type='button'
-                                disabled={value.coordinates.length === 0}
-                                onClick={clearLocation}>
-                                Zurücksetzen
-                            </button>
+                                <button
+                                    className='inline-flex h-12 items-center justify-center rounded-xl border border-pavio-border bg-white px-3 text-center text-sm font-bold leading-tight text-[#5d5669] transition hover:bg-[#fbfafc] disabled:cursor-not-allowed disabled:opacity-50 lg:px-4'
+                                    type='button'
+                                    disabled={value.coordinates.length === 0}
+                                    onClick={clearLocation}>
+                                    Zurücksetzen
+                                </button>
+                            </div>
                         </div>
                     )
                 }
@@ -409,7 +420,12 @@ const ClosureLocationMap = ({
                            mapContainerStyle={mapContainerStyle}
                            center={previewCenter}
                            zoom={normalizedCoordinates.length > 0 ? 15 : 12}
-                           options={mapOptions}
+                           options={{
+                               streetViewControl: false,
+                               mapTypeControl: false,
+                               fullscreenControl: true,
+                               clickableIcons: false,
+                           }}
                            onClick={handleMapClick}
                            onLoad={handleMapLoad}>
                     {
@@ -488,11 +504,18 @@ const ClosureLocationMap = ({
             {
                 isWriteMode && value.coordinates.length > 0 && (
                     <div className='rounded-xl bg-pavio-primary/5 px-4 py-3 text-sm text-pavio-muted'>
-                        <strong className='text-pavio-text'>Auswahl:</strong>{' '}
-                        {value.geometryType === 'point' && 'Punkt'}
-                        {value.geometryType === 'line' && 'Straßenstück'}
-                        {value.geometryType === 'polygon' && 'Fläche'}
-                        {' '}mit {value.coordinates.length} Koordinate{value.coordinates.length === 1 ? '' : 'n'}
+                        <span className='block'>
+                            <strong className='text-pavio-text'>Auswahl:</strong>{' '}
+                            {value.geometryType === 'point' && 'Punkt'}
+                            {value.geometryType === 'line' && 'Straßenstück'}
+                            {value.geometryType === 'polygon' && 'Fläche'}
+                            {' '}mit {value.coordinates.length} Koordinate{value.coordinates.length === 1 ? '' : 'n'}
+                        </span>
+
+                        <span className='block'>
+                            <strong className='text-pavio-text'>Standort:</strong>{' '}
+                            {value.address}
+                        </span>
 
                         {
                             value.geometryType === 'line' && value.coordinates.length >= 3 && (

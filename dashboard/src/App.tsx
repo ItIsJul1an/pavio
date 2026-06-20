@@ -21,11 +21,16 @@ const App = () => {
                            <DashboardLayout/>
                        </ProtectedRoute>
                    }>
+
                 <Route index element={<DashboardHomePage/>}/>
-                <Route path='sperren' element={<ClosuresPage/>}/>
-                <Route path='sperren/neu' element={<NewClosurePage/>}/>
-                <Route path='sperren/:closureId' element={<ClosureDetailPage/>}/>
-                <Route path='sperren/:closureId/bearbeiten' element={<EditClosurePage/>}/>
+
+                <Route path='sperren'>
+                    <Route index element={<ClosuresPage/>}/>
+                    <Route path='neu' element={<NewClosurePage/>}/>
+                    <Route path=':closureId' element={<ClosureDetailPage/>}/>
+                    <Route path=':closureId/bearbeiten' element={<EditClosurePage/>}/>
+                </Route>
+
                 <Route path='einstellungen' element={<SettingsPage/>}/>
             </Route>
 

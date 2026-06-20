@@ -54,6 +54,10 @@ const closureSchema = z
                 .min(1, 'Bitte markieren Sie einen Ort auf der Karte.'),
         }),
     })
+    .refine((data) => data.location.address.trim().length > 0, {
+        message: 'Bitte wählen Sie eine Adresse über die Suche aus.',
+        path: ['location'],
+    })
     .refine((data) => new Date(data.endDate) > new Date(data.startDate), {
         message: 'Das Ende muss nach dem Start liegen.',
         path: ['endDate'],

@@ -1,4 +1,5 @@
 import {signOut} from 'firebase/auth'
+import {CirclePlus, LayoutDashboard, LogOut, Settings, TriangleAlert} from 'lucide-react'
 import {NavLink, Outlet, useNavigate} from 'react-router-dom'
 import {auth} from '../firebase/firebase'
 
@@ -13,10 +14,10 @@ const DashboardLayout = () => {
 
     const navLinkClassName = ({isActive}: { isActive: boolean }) =>
         [
-            'rounded-xl px-4 py-3 font-semibold no-underline transition',
+            'inline-flex items-center gap-2 rounded-xl px-4 py-3 font-semibold no-underline transition',
             isActive
-                ? 'bg-pavio-primary/10 text-pavio-primary'
-                : 'text-[#554d63] hover:bg-pavio-primary/10 hover:text-pavio-primary',
+                ? 'bg-pavio-primary text-white'
+                : 'text-pavio-primary hover:bg-pavio-primary hover:text-white',
         ].join(' ')
 
     return (
@@ -35,17 +36,30 @@ const DashboardLayout = () => {
                 </div>
 
                 <nav className='ml-auto hidden gap-2 lg:ml-0 lg:grid'>
-                    <NavLink className={navLinkClassName} to='/'>Übersicht</NavLink>
-                    <NavLink className={navLinkClassName} to='/sperren'>Sperren</NavLink>
-                    <NavLink className={navLinkClassName} to='/sperren/neu'>Neue Sperre</NavLink>
-                    <NavLink className={navLinkClassName} to='/einstellungen'>Einstellungen</NavLink>
+                    <NavLink className={navLinkClassName} to='/'>
+                        <LayoutDashboard size={18} strokeWidth={2.4}/>
+                        Übersicht
+                    </NavLink>
+                    <NavLink className={navLinkClassName} to='/sperren'>
+                        <TriangleAlert size={18} strokeWidth={2.4}/>
+                        Sperren
+                    </NavLink>
+                    <NavLink className={navLinkClassName} to='/sperren/neu'>
+                        <CirclePlus size={18} strokeWidth={2.4}/>
+                        Neue Sperre
+                    </NavLink>
+                    <NavLink className={navLinkClassName} to='/einstellungen'>
+                        <Settings size={18} strokeWidth={2.4}/>
+                        Einstellungen
+                    </NavLink>
                 </nav>
 
                 <button
-                    className='ml-4 rounded-xl border border-pavio-border bg-white px-4 py-3 font-bold text-[#5c5467] transition hover:bg-[#f7f5f0] lg:ml-0 lg:mt-auto'
+                    className='ml-4 inline-flex items-center gap-2 rounded-xl border border-pavio-border bg-white px-4 py-3 font-bold text-[#5c5467] transition hover:bg-[#f7f5f0] lg:ml-0 lg:mt-auto'
                     type='button'
                     onClick={handleLogout}
                 >
+                    <LogOut size={18} strokeWidth={2.4}/>
                     Ausloggen
                 </button>
             </aside>

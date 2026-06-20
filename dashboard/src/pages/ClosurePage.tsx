@@ -1,4 +1,15 @@
 import {
+    collection,
+    deleteDoc,
+    doc,
+    getDoc,
+    onSnapshot,
+    orderBy,
+    query,
+    Timestamp,
+    where,
+} from 'firebase/firestore'
+import {
     type ColumnDef,
     flexRender,
     getCoreRowModel,
@@ -6,10 +17,11 @@ import {
     getPaginationRowModel,
     useReactTable,
 } from '@tanstack/react-table'
-import {collection, onSnapshot, orderBy, query, Timestamp, where} from 'firebase/firestore'
+import {deleteObject, ref} from 'firebase/storage'
 import {type MouseEvent, useEffect, useMemo, useState} from 'react'
 import {useNavigate} from 'react-router-dom'
-import {auth, db} from '../firebase/firebase'
+import {auth, db, storage} from '../firebase/firebase'
+import {Edit3, Loader2, Search, Trash2} from "lucide-react";
 
 export function ClosuresPage() {
 
@@ -24,6 +36,7 @@ export function ClosuresPage() {
         createdBy: string
         createdByEmail?: string
         address?: string
+        photoUrls?: string[]
     }
 
     const typeLabels: Record<string, string> = {
@@ -42,6 +55,7 @@ export function ClosuresPage() {
     const [globalFilter, setGlobalFilter] = useState<string>('')
     const [statusFilter, setStatusFilter] = useState<string>('all')
     const [typeFilter, setTypeFilter] = useState<string>('all')
+    const [deletingClosureId, setDeletingClosureId] = useState<string | null>(null)
 
     useEffect(() => {
         const currentUser = auth.currentUser
@@ -136,6 +150,59 @@ export function ClosuresPage() {
         }
     }
 
+    const deleteClosure = async (closure: ClosureListItem) => {
+        const shouldDelete = window.confirm(
+            `Möchten Sie die Sperre "${closure.title}" wirklich löschen? Dieser Vorgang kann nicht rückgängig gemacht werden.`,
+        )
+
+        if (!shouldDelete) {
+            return
+        }
+
+        const currentUser = auth.currentUser
+
+        if (!currentUser) {
+            setErrorMessage('Sie müssen eingeloggt sein, um eine Sperre zu löschen.')
+            return
+        }
+
+        setDeletingClosureId(closure.id)
+        setErrorMessage('')
+
+        try {
+            const closureDocumentRef = doc(db, 'closures', closure.id)
+            const closureSnapshot = await getDoc(closureDocumentRef)
+
+            if (!closureSnapshot.exists()) {
+                setErrorMessage('Diese Sperre existiert nicht oder wurde bereits gelöscht.')
+                return
+            }
+
+            const closureData = {
+                id: closureSnapshot.id,
+                ...closureSnapshot.data(),
+            } as ClosureListItem
+
+            if (closureData.createdBy !== currentUser.uid) {
+                setErrorMessage('Sie haben keine Berechtigung, diese Sperre zu löschen.')
+                return
+            }
+
+            const photoUrls = closureData.photoUrls ?? []
+
+            await Promise.allSettled(
+                photoUrls.map((photoUrl) => deleteObject(ref(storage, photoUrl))),
+            )
+
+            await deleteDoc(closureDocumentRef)
+        } catch (error) {
+            console.error('Fehler beim Löschen der Sperre:', error)
+            setErrorMessage('Die Sperre konnte nicht gelöscht werden.')
+        } finally {
+            setDeletingClosureId(null)
+        }
+    }
+
     const filteredClosures = useMemo(() => {
         return closures.filter((closure) => {
             const status = getClosureStatus(closure.startDate, closure.endDate)
@@ -204,20 +271,41 @@ export function ClosuresPage() {
                 id: 'actions',
                 header: 'Aktionen',
                 cell: ({row}) => (
-                    <button
-                        className='inline-flex h-9 w-9 items-center justify-center rounded-lg text-pavio-muted transition hover:bg-pavio-primary/10 hover:text-pavio-primary'
-                        type='button'
-                        aria-label={`${row.original.title} bearbeiten`}
-                        onClick={(event: MouseEvent<HTMLButtonElement>) => {
-                            event.stopPropagation()
-                            navigate(`/sperren/${row.original.id}/bearbeiten`)
-                        }}
-                    >
-                        ✎
-                    </button>
+                    <div className='flex items-center gap-2'>
+                        <button
+                            className='inline-flex h-9 w-9 items-center justify-center rounded-lg text-pavio-muted transition hover:bg-pavio-primary/10 hover:text-pavio-primary'
+                            type='button'
+                            aria-label={`${row.original.title} bearbeiten`}
+                            onClick={(event: MouseEvent<HTMLButtonElement>) => {
+                                event.stopPropagation()
+                                navigate(`/sperren/${row.original.id}/bearbeiten`)
+                            }}
+                        >
+                            <Edit3 size={17} strokeWidth={2.4}/>
+                        </button>
+
+                        <button
+                            className='inline-flex h-9 w-9 items-center justify-center rounded-lg text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50'
+                            type='button'
+                            aria-label={`${row.original.title} löschen`}
+                            disabled={deletingClosureId === row.original.id}
+                            onClick={(event: MouseEvent<HTMLButtonElement>) => {
+                                event.stopPropagation()
+                                void deleteClosure(row.original)
+                            }}
+                        >
+                            {
+                                deletingClosureId === row.original.id ? (
+                                    <Loader2 className='animate-spin' size={17} strokeWidth={2.4}/>
+                                ) : (
+                                    <Trash2 size={17} strokeWidth={2.4}/>
+                                )
+                            }
+                        </button>
+                    </div>
                 ),
             },
-        ], [navigate])
+        ], [deletingClosureId, navigate])
 
     const table = useReactTable({
         data: filteredClosures,
@@ -268,14 +356,10 @@ export function ClosuresPage() {
                 </div>
 
                 <button
-                    className='inline-flex items-center justify-center gap-2 rounded-xl bg-pavio-primary px-5 py-3.5 font-bold text-white shadow-[0_10px_20px_rgba(22,11,80,0.16)] transition hover:bg-pavio-primary-hover'
+                    className='rounded-xl bg-pavio-primary px-5 py-3.5 font-bold text-white transition hover:bg-pavio-primary-hover'
                     type='button'
                     onClick={() => navigate('/sperren/neu')}
                 >
-                    <span
-                        className='grid h-5 w-5 place-items-center rounded-full border border-white/50 text-sm leading-none'>
-                        +
-                    </span>
                     Neue Sperre
                 </button>
             </div>
@@ -285,7 +369,7 @@ export function ClosuresPage() {
                 <div className='grid gap-3 md:grid-cols-[1fr_auto_auto_auto] md:items-center'>
                     <label className='relative block'>
                         <span className='pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-pavio-muted'>
-                            ⌕
+                            <Search size={18} strokeWidth={2.4}/>
                         </span>
                         <input
                             className='w-full rounded-xl border border-pavio-border bg-[#fbfafc] px-11 py-3 text-sm font-semibold text-pavio-text outline-none transition placeholder:text-pavio-muted focus:border-pavio-primary focus:ring-4 focus:ring-pavio-primary/10'
