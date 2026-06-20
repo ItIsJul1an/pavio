@@ -50,6 +50,8 @@ interface UsePlacesSearchReturn {
     clearRoute: () => void
     clearStart: () => void
     clearDestination: () => void
+
+    setInitialPlaces: (start: PlaceSuggestion, destination: PlaceSuggestion) => void
 }
 
 const usePlacesSearch = (
@@ -279,6 +281,16 @@ const usePlacesSearch = (
         lastRouteSearchRef.current = null
     }, [])
 
+    // Used by the edit flow: pre-fills both places at once without
+    // going through the suggestion-selection flow, then lets the existing
+    // route-search effect pick it up automatically.
+    const setInitialPlaces = useCallback((start: PlaceSuggestion, destination: PlaceSuggestion) => {
+        setSelectedStart(start)
+        setSelectedDestination(destination)
+        setIsUsingCurrentLocation(false)
+        lastRouteSearchRef.current = null
+    }, [])
+
     // Handle start value change - only updates search query, doesn't affect selection
     const handleSetStartValue = useCallback((value: string) => {
         setStartValue(value)
@@ -324,7 +336,8 @@ const usePlacesSearch = (
         useCurrentLocation,
         clearRoute,
         clearStart,
-        clearDestination
+        clearDestination,
+        setInitialPlaces
     }
 }
 

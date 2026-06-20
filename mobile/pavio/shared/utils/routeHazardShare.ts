@@ -7,15 +7,25 @@ const APP_SHARE_URL = 'https://pavio.app'
 
 const TYPE_LABELS: Record<ClosureType, string> = {
     construction: 'Baustelle',
+    maintenance: 'Instandhaltung',
+    alternating_traffic: 'Wechselseitige Anhaltung',
+    road_closure: 'Straßensperre',
+    traffic_lights: 'Ampelregelung',
+    congestion: 'Überlastung',
     event: 'Veranstaltung',
-    market: 'Markt',
+    hazard: 'Gefahrenstelle',
     other: 'Hinweis',
 }
 
 const TYPE_EMOJIS: Record<ClosureType, string> = {
     construction: '🚧',
+    maintenance: '🔧',
+    alternating_traffic: '🚦',
+    road_closure: '⛔',
+    traffic_lights: '🚥',
+    congestion: '🚗',
     event: '🎉',
-    market: '🛍️',
+    hazard: '⚠️',
     other: '⚠️',
 }
 

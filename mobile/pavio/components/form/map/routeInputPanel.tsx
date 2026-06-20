@@ -15,8 +15,9 @@ import {BackButton} from '../buttons/rounded/backButton'
 import {RouteInfo} from '../../../shared/types/routeInfo'
 
 interface RouteInputPanelProps {
-    translateY: Animated.Value
-    paddingTop: number
+    variant?: 'overlay' | 'embedded'
+    translateY?: Animated.Value
+    paddingTop?: number
     startValue: string
     destinationValue: string
     activeInput: InputField | null
@@ -35,10 +36,11 @@ interface RouteInputPanelProps {
     onUseCurrentLocation: () => void
     onClearStart: () => void
     onClearDestination: () => void
-    onClose: () => void
+    onClose?: () => void
 }
 
 export const RouteInputPanel: React.FC<RouteInputPanelProps> = ({
+                                                                    variant = 'overlay',
                                                                     translateY,
                                                                     paddingTop,
                                                                     startValue,
@@ -61,6 +63,8 @@ export const RouteInputPanel: React.FC<RouteInputPanelProps> = ({
                                                                     onClearDestination,
                                                                     onClose,
                                                                 }) => {
+
+    const isEmbedded = variant === 'embedded'
 
     // Determine the current input value based on active field
     const currentInputValue = activeInput === 'start' ? startValue : destinationValue
@@ -85,18 +89,17 @@ export const RouteInputPanel: React.FC<RouteInputPanelProps> = ({
     return (
         <Animated.View
             style={[
-                styles.container,
-                {
-                    paddingTop,
-                    transform: [{translateY}],
-                },
+                isEmbedded ? styles.containerEmbedded : styles.container,
+                !isEmbedded && { paddingTop, transform: [{ translateY: translateY! }] },
             ]}
         >
-            {/* Header */}
-            <View style={styles.header}>
-                <BackButton onPress={onClose}/>
-                <Text style={styles.title}>Route prüfen</Text>
-            </View>
+            {/* Header - only in overlay mode, embedded screens bring their own header */}
+            {!isEmbedded && (
+                <View style={styles.header}>
+                    <BackButton onPress={onClose!}/>
+                    <Text style={styles.title}>Route prüfen</Text>
+                </View>
+            )}
 
             {/* Input Fields */}
             <View style={styles.inputsRow}>
@@ -223,11 +226,8 @@ export const RouteInputPanel: React.FC<RouteInputPanelProps> = ({
             )}
 
             {/* Dismissable overlay when input is active */}
-            {activeInput && (
-                <Pressable
-                    style={styles.dismissOverlay}
-                    onPress={handleBackgroundPress}
-                />
+            {!isEmbedded && activeInput && (
+                <Pressable style={styles.dismissOverlay} onPress={handleBackgroundPress}/>
             )}
         </Animated.View>
     )
@@ -706,5 +706,12 @@ const styles = StyleSheet.create({
         right: -20,
         height: 2000,
         backgroundColor: 'transparent',
+    },
+    containerEmbedded: {
+        backgroundColor: '#ffffff',
+        borderRadius: 18,
+        padding: 16,
+        borderWidth: 1,
+        borderColor: '#E5E1DA',
     },
 })

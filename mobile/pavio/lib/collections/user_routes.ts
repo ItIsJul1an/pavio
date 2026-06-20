@@ -7,6 +7,7 @@ import {
     doc,
     query,
     where,
+    updateDoc
 } from 'firebase/firestore'
 
 import { db } from '../firebase'
@@ -44,6 +45,13 @@ export async function getUserRoute(id: string): Promise<UserRoute | null> {
         id: snap.id,
         ...snap.data(),
     } as UserRoute
+}
+
+// UPDATE
+
+export function updateUserRoute(id: string, data: Partial<Omit<UserRoute, 'id' | 'userId'>>) {
+    const ref = doc(db, 'user_routes', id)
+    return updateDoc(ref, data)
 }
 
 // DELETE

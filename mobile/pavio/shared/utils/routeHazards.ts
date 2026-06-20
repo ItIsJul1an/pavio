@@ -31,8 +31,13 @@ const isClosureNearRoute = (
     coordinates: LatLng[],
     radiusMeters = DEFAULT_ROUTE_HAZARD_RADIUS_METERS
 ) => {
+    const closureCoordinate: LatLng = {
+        latitude: closure.latitude,
+        longitude: closure.longitude,
+    }
+
     return coordinates.some((coordinate) => (
-        getDistanceInMeters(coordinate, closure.coordinate) <= radiusMeters
+        getDistanceInMeters(coordinate, closureCoordinate) <= radiusMeters
     ))
 }
 
