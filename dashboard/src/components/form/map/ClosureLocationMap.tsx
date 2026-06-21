@@ -243,11 +243,22 @@ const ClosureLocationMap = ({
         setMapCenter(selectedPoint)
         setMapResetVersion((currentVersion) => currentVersion + 1)
 
+        const selectedAddress = place.formatted_address ?? place.name ?? ''
+
+        if (value.coordinates.length > 0) {
+            updateValue({
+                ...value,
+                address: selectedAddress,
+            })
+
+            return
+        }
+
         updateValue({
             ...value,
             latitude: selectedPoint.lat,
             longitude: selectedPoint.lng,
-            address: place.formatted_address ?? place.name ?? '',
+            address: selectedAddress,
             coordinates: [selectedPoint],
         })
     }
