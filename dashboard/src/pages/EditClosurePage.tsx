@@ -7,7 +7,9 @@ import {z} from 'zod'
 import ClosurePhotoUpload, {type ClosurePhotoFile} from '../components/form/photo_upload/ClosurePhotoUpload.tsx'
 import {auth, db, storage} from '../firebase/firebase'
 import ClosureLocationMap, {type ClosureLocationValue} from "../components/ui/closure_location/ClosureLocationMap.tsx";
-import AlternativeRouteSection, {type AlternativeRouteValue} from "../components/ui/alternative/AlternativeRouteSection.tsx";
+import AlternativeRouteSection, {
+    type AlternativeRouteValue
+} from "../components/ui/alternative_route/AlternativeRouteSection.tsx";
 
 const closureTypes = [
     'construction',

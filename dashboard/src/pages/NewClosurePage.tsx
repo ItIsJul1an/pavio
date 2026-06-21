@@ -8,7 +8,7 @@ import {auth, db, storage} from '../firebase/firebase'
 import ClosureLocationMap, {type ClosureLocationValue} from "../components/ui/closure_location/ClosureLocationMap.tsx";
 import AlternativeRouteSection, {
     type AlternativeRouteValue
-} from "../components/ui/alternative/AlternativeRouteSection.tsx";
+} from "../components/ui/alternative_route/AlternativeRouteSection.tsx";
 
 const closureTypes = [
     'construction',
