@@ -1,6 +1,6 @@
 import {Route} from 'lucide-react'
 import {MapEditor} from '../map/MapEditor'
-import type {Coordinate} from '../../../types/mapTypes'
+import type {Coordinate, GeometryMode} from '../../../types/mapTypes'
 
 export type AlternativeRouteValue = {
     enabled: boolean
@@ -16,7 +16,7 @@ interface AlternativeRouteSectionProps {
 }
 
 const ALTERNATIVE_ROUTE_CONFIG = {
-    availableModes: ['line'] as const,
+    availableModes: ['line'] as GeometryMode[],
     strokeColor: '#10b981',
     fillColor: '#10b981',
     markerColor: '#10b981',
@@ -24,8 +24,7 @@ const ALTERNATIVE_ROUTE_CONFIG = {
     showSearch: true,
     showRemoveLastButton: true,
     showClearButton: true,
-    searchPlaceholder: 'Adresse suchen und zur Route hinzufügen...',
-    mapHeight: '320px',
+    searchPlaceholder: 'Adresse oder Standort suchen...',
 }
 
 const AlternativeRouteSection = ({
@@ -60,7 +59,7 @@ const AlternativeRouteSection = ({
             <div className="flex items-start justify-between gap-4">
                 <div>
                     <h2 className="text-xl font-black text-pavio-text">
-                        4. Empfohlene Umfahrung
+                        4. Empfohlene Umfahrung (Optional)
                     </h2>
                     <p className="mt-1 text-sm text-pavio-muted">
                         Optional: Geben Sie eine verifizierte Umfahrungsroute an, die in der
@@ -126,25 +125,21 @@ const AlternativeRouteSection = ({
                             </label>
                         </div>
 
-                        <MapEditor
-                            coordinates={value.coordinates}
-                            geometryMode="line"
-                            onChange={handleCoordinatesChange}
-                            initialCenter={closureCenter}
-                            title="Umfahrung"
-                            config={ALTERNATIVE_ROUTE_CONFIG}
-                        />
-
-                        <p className="text-xs text-pavio-muted">
-                            Klicken Sie auf die Karte, um Punkte der Umfahrungsroute zu setzen.
-                            Die Route wird als grüne Linie dargestellt.
-                        </p>
+                        <MapEditor coordinates={value.coordinates}
+                                   geometryMode="line"
+                                   onChange={handleCoordinatesChange}
+                                   initialCenter={closureCenter}
+                                   title="Umfahrung"
+                                   config={ALTERNATIVE_ROUTE_CONFIG}/>
                     </div>
 
                     {value.coordinates.length > 0 && (
-                        <div className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                            <span className="font-bold">Route:</span> {value.coordinates.length}{' '}
-                            Punkt{value.coordinates.length === 1 ? '' : 'e'} gesetzt
+                        <div className="rounded-xl bg-pavio-primary/5 px-4 py-3 text-sm text-pavio-muted">
+                            <span className="block">
+                                <strong className="text-pavio-text">Auswahl:</strong>{' '}
+                                Straßenstück mit {value.coordinates.length}{' '}
+                                Koordinate{value.coordinates.length === 1 ? '' : 'n'}
+                            </span>
                         </div>
                     )}
                 </div>

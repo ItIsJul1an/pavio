@@ -62,17 +62,6 @@ const ClosureLocationMap = ({
         })
     }
 
-    const handleAddressChange = (address: string) => {
-        console.log(address)
-
-        if (!onChange) return
-
-        onChange({
-            ...value,
-            address,
-        })
-    }
-
     const renderStatusInfo = () => {
         if (isReadOnly && normalizedCoordinates.length === 0) {
             return (
@@ -139,7 +128,6 @@ const ClosureLocationMap = ({
                        geometryMode={value.geometryType}
                        onChange={handleCoordinatesChange}
                        onGeometryModeChange={handleGeometryModeChange}
-                       onAddressChange={handleAddressChange}
                        defaultSearchValue={value.address}
                        title={title}
                        readOnly={isReadOnly}
@@ -150,7 +138,6 @@ const ClosureLocationMap = ({
                            strokeColor: '#e23b4b',
                            fillColor: '#e23b4b',
                            markerColor: '#e23b4b',
-                           mapHeight: '380px',
                        }}/>
 
             {

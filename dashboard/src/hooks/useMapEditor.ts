@@ -15,7 +15,6 @@ export type UseMapEditorOptions = {
     autoClosePolygon?: boolean
     onCoordinatesChange: (coordinates: Coordinate[], address?: string) => void
     onGeometryModeChange?: (mode: GeometryMode) => void
-    onAddressChange?: (address: string) => void
 }
 
 const useMapEditor = ({
@@ -25,7 +24,6 @@ const useMapEditor = ({
                           autoClosePolygon = false,
                           onCoordinatesChange,
                           onGeometryModeChange,
-                          onAddressChange,
                       }: UseMapEditorOptions) => {
 
     const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null)
@@ -83,19 +81,11 @@ const useMapEditor = ({
 
         const selectedAddress = place.formatted_address ?? place.name ?? ''
 
-        // Wenn bereits Koordinaten existieren --> nur Adresse setzen, Koordinaten beibehalten
-        if (coordinates.length > 0) {
-            onCoordinatesChange(coordinates, selectedAddress)
-
-            return
-        }
-
-        // Wenn noch keine Koordinaten --> Karte zentrieren und Punkt setzen
         setMapCenter(selectedPoint)
         setMapResetVersion((v) => v + 1)
 
         onCoordinatesChange([selectedPoint], selectedAddress)
-    }, [coordinates, onCoordinatesChange])
+    }, [onCoordinatesChange])
 
     const handleAutocompleteLoad = useCallback((autocomplete: google.maps.places.Autocomplete) => {
         autocompleteRef.current = autocomplete
@@ -110,15 +100,11 @@ const useMapEditor = ({
 
         if (searchInputRef.current) searchInputRef.current.value = ''
 
-        onCoordinatesChange([])
-        onAddressChange?.('')
-    }, [onCoordinatesChange, onAddressChange])
+        onCoordinatesChange([], '')
+    }, [onCoordinatesChange])
 
     const changeGeometryMode = useCallback((mode: GeometryMode) => {
-        if (searchInputRef.current) searchInputRef.current.value = ''
-
         onGeometryModeChange?.(mode)
-        setMapResetVersion((v) => v + 1)
     }, [onGeometryModeChange])
 
     return {

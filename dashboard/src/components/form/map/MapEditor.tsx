@@ -9,7 +9,6 @@ export interface MapEditorProps {
     geometryMode: GeometryMode
     onChange: (coordinates: Coordinate[], address?: string) => void
     onGeometryModeChange?: (mode: GeometryMode) => void
-    onAddressChange?: (address: string) => void
     config?: Partial<MapEditorConfig>
     initialCenter?: Coordinate | null
     defaultSearchValue?: string
@@ -29,7 +28,7 @@ const DEFAULT_CONFIG: MapEditorConfig = {
     showRemoveLastButton: true,
     showClearButton: true,
     searchPlaceholder: 'Adresse oder Standort suchen...',
-    mapHeight: '380px',
+    mapHeight: '420px',
 }
 
 const MapEditor = ({
@@ -37,7 +36,6 @@ const MapEditor = ({
                        geometryMode,
                        onChange,
                        onGeometryModeChange,
-                       onAddressChange,
                        config: configOverrides,
                        initialCenter,
                        defaultSearchValue = '',
@@ -68,7 +66,6 @@ const MapEditor = ({
         autoClosePolygon,
         onCoordinatesChange: onChange,
         onGeometryModeChange,
-        onAddressChange,
     })
 
     if (loadError) {

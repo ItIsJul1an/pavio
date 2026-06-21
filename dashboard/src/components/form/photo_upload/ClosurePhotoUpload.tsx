@@ -161,7 +161,7 @@ const ClosurePhotoUpload = ({
         <section className='grid gap-4'>
             <div>
                 <h2 className='text-xl font-black text-pavio-text'>
-                    3. Fotos hinzufügen
+                    3. Fotos hinzufügen (Optional)
                 </h2>
                 <p className='mt-1 text-sm text-pavio-muted'>
                     Laden Sie optional Fotos zur Sperre hoch. Die Bilder werden vor dem Upload automatisch verkleinert
