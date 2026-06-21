@@ -1,6 +1,6 @@
 import {Route} from 'lucide-react'
-import {MapEditor} from '../map/MapEditor'
-import type {Coordinate, GeometryMode} from '../../../types/mapTypes'
+import {MapEditor} from '../../form/map/MapEditor.tsx'
+import type {Coordinate, GeometryMode} from '../../../types/mapTypes.ts'
 
 export type AlternativeRouteValue = {
     enabled: boolean

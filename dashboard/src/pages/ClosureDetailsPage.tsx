@@ -2,7 +2,7 @@ import {doc, getDoc, Timestamp} from 'firebase/firestore'
 import {useEffect, useState} from 'react'
 import {useNavigate, useParams} from 'react-router-dom'
 import {auth, db} from '../firebase/firebase'
-import ClosureLocationMap, {type ClosureLocationValue} from "../components/form/map/ClosureLocationMap.tsx";
+import ClosureLocationMap, {type ClosureLocationValue} from "../components/ui/closure_location/ClosureLocationMap.tsx";
 import {ShieldCheck} from "lucide-react";
 import {GoogleMap, Marker, Polyline, useJsApiLoader} from "@react-google-maps/api";
 

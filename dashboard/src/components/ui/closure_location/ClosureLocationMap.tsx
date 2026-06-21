@@ -1,6 +1,6 @@
 import {useMemo} from 'react'
-import {MapEditor} from './MapEditor'
-import type {Coordinate, GeometryMode} from '../../../types/mapTypes'
+import {MapEditor} from '../../form/map/MapEditor.tsx'
+import type {Coordinate, GeometryMode} from '../../../types/mapTypes.ts'
 
 export type ClosureLocationValue = {
     geometryType: GeometryMode

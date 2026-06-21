@@ -6,8 +6,8 @@ import {useNavigate, useParams} from 'react-router-dom'
 import {z} from 'zod'
 import ClosurePhotoUpload, {type ClosurePhotoFile} from '../components/form/photo_upload/ClosurePhotoUpload.tsx'
 import {auth, db, storage} from '../firebase/firebase'
-import ClosureLocationMap, {type ClosureLocationValue} from "../components/form/map/ClosureLocationMap.tsx";
-import AlternativeRouteSection, {type AlternativeRouteValue} from "../components/form/alternative/AlternativeRouteSection.tsx";
+import ClosureLocationMap, {type ClosureLocationValue} from "../components/ui/closure_location/ClosureLocationMap.tsx";
+import AlternativeRouteSection, {type AlternativeRouteValue} from "../components/ui/alternative/AlternativeRouteSection.tsx";
 
 const closureTypes = [
     'construction',
