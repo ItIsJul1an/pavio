@@ -337,12 +337,8 @@ const MapScreen = () => {
                     </View>
                 )
             }
-            {/* fallback when location permission is denied */}
-            {
-                permissionDenied && (
-                    <LocationPermissionModal onRetry={retryPermission}/>
-                )
-            }
+            {/* Blocking modal when location permission is denied - app requires location to function */}
+            <LocationPermissionModal visible={permissionDenied} onRetry={retryPermission} />
         </View>
     )
 }
