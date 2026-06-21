@@ -258,21 +258,6 @@ const MapScreen = () => {
                         ))
                 }
 
-                {/* Alternative Routes from municipalities */}
-                {
-                    visibleClosures
-                        .filter((closure) => (closure.alternativeRoute?.coordinates.length ?? 0) > 1)
-                        .map((closure) => (
-                            <Polyline
-                                key={`closure-alternative-route-${closure.id}`}
-                                coordinates={closure.alternativeRoute!.coordinates}
-                                strokeColor='#10b981'
-                                strokeWidth={4}
-                                lineDashPattern={[12, 8]}
-                            />
-                        ))
-                }
-
                 {/* Selected Start Marker (when not using current location) */}
                 {
                     placesSearch.selectedStart && !placesSearch.isUsingCurrentLocation && (
@@ -280,6 +265,28 @@ const MapScreen = () => {
                                 title={placesSearch.selectedStart.label}
                                 description="Startpunkt"
                                 pinColor='#2563eb'/>
+                    )
+                }
+
+                {/* Selected Destination Marker */}
+                {
+                    placesSearch.selectedDestination && (
+                        <Marker coordinate={placesSearch.selectedDestination.coordinate}
+                                title={placesSearch.selectedDestination.label}
+                                description={placesSearch.selectedDestination.subtitle}
+                                pinColor='#111111'/>
+                    )
+                }
+
+                {/* Route Polyline */}
+                {
+                    placesSearch.route && (
+                        <Polyline
+                            coordinates={placesSearch.route.coordinates}
+                            strokeColor={placesSearch.route.isBlocked ? '#ef4444' : '#22c55e'}
+                            strokeWidth={5}
+                            lineDashPattern={[0]}
+                        />
                     )
                 }
             </ClusteredMapView>
@@ -338,7 +345,7 @@ const MapScreen = () => {
                 )
             }
             {/* Blocking modal when location permission is denied - app requires location to function */}
-            <LocationPermissionModal visible={permissionDenied} onRetry={retryPermission} />
+            <LocationPermissionModal visible={permissionDenied} onRetry={retryPermission}/>
         </View>
     )
 }
