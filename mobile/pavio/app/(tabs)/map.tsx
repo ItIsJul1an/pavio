@@ -53,6 +53,14 @@ const MapScreen = () => {
 
     const {region: userRegion, permissionDenied, loading: locationLoading, retryPermission} = useUserLocation()
 
+    const visibleClosures = useMemo(() => {
+        const now = new Date()
+
+        return closures.filter((closure) => {
+            return !(closure.endDate && closure.endDate < now);
+        })
+    }, [closures])
+
     // Custom hooks for clean separation of concerns
     const routeOverlay = useRouteOverlay()
 
@@ -66,14 +74,6 @@ const MapScreen = () => {
             },
         )
     }, [])
-
-    const visibleClosures = useMemo(() => {
-        const now = new Date()
-
-        return closures.filter((closure) => {
-            return !(closure.endDate && closure.endDate < now);
-        })
-    }, [closures])
 
     const activeDrawerKey = useMemo(() => {
         if (!placesSearch.route) return 'destinations'

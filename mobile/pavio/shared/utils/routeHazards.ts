@@ -26,18 +26,42 @@ const getDistanceInMeters = (a: LatLng, b: LatLng) => {
     )
 }
 
+const getClosureHazardCoordinates = (closure: Closure): LatLng[] => {
+    const fallbackCoordinate: LatLng = {
+        latitude: closure.latitude,
+        longitude: closure.longitude,
+    }
+
+    if (closure.geometryType === 'polygon' && (closure.polygon?.length ?? 0) > 0) {
+        return closure.polygon!
+    }
+
+    if ((closure.coordinates?.length ?? 0) > 0) {
+        return closure.coordinates!
+    }
+
+    return [fallbackCoordinate]
+}
+
+const isCoordinateNearRoute = (
+    hazardCoordinate: LatLng,
+    routeCoordinates: LatLng[],
+    radiusMeters: number,
+) => {
+    return routeCoordinates.some((routeCoordinate) => (
+        getDistanceInMeters(routeCoordinate, hazardCoordinate) <= radiusMeters
+    ))
+}
+
 const isClosureNearRoute = (
     closure: Closure,
     coordinates: LatLng[],
     radiusMeters = DEFAULT_ROUTE_HAZARD_RADIUS_METERS
 ) => {
-    const closureCoordinate: LatLng = {
-        latitude: closure.latitude,
-        longitude: closure.longitude,
-    }
+    const closureCoordinates = getClosureHazardCoordinates(closure)
 
-    return coordinates.some((coordinate) => (
-        getDistanceInMeters(coordinate, closureCoordinate) <= radiusMeters
+    return closureCoordinates.some((closureCoordinate) => (
+        isCoordinateNearRoute(closureCoordinate, coordinates, radiusMeters)
     ))
 }
 
