@@ -1,11 +1,14 @@
-import {type FormEvent, useState} from 'react'
+import {type FormEvent, useEffect, useState} from 'react'
 import {addDoc, collection, doc, Timestamp, updateDoc} from 'firebase/firestore'
 import {getDownloadURL, ref, uploadBytes} from 'firebase/storage'
 import ngeohash from 'ngeohash'
 import {z} from 'zod'
-import ClosurePhotoUpload, {type ClosurePhotoFile} from '../components/form/ClosurePhotoUpload'
+import ClosurePhotoUpload, {type ClosurePhotoFile} from '../components/form/photo_upload/ClosurePhotoUpload.tsx'
 import {auth, db, storage} from '../firebase/firebase'
 import ClosureLocationMap, {type ClosureLocationValue} from "../components/form/map/ClosureLocationMap.tsx";
+import AlternativeRouteSection, {
+    type AlternativeRouteValue
+} from "../components/form/alternative/AlternativeRouteSection.tsx";
 
 const closureTypes = [
     'construction',
@@ -53,6 +56,14 @@ const closureSchema = z
                 }))
                 .min(1, 'Bitte markieren Sie einen Ort auf der Karte.'),
         }),
+        alternativeRoute: z.object({
+            enabled: z.boolean(),
+            description: z.string(),
+            coordinates: z.array(z.object({
+                lat: z.number(),
+                lng: z.number(),
+            })),
+        }),
     })
     .refine((data) => data.location.address.trim().length > 0, {
         message: 'Bitte wählen Sie eine Adresse über die Suche aus.',
@@ -82,12 +93,19 @@ const closureSchema = z
         message: 'Für eine Fläche müssen mindestens drei Punkte gesetzt werden.',
         path: ['location'],
     })
+    .refine((data) => {
+        return !(data.alternativeRoute.enabled && data.alternativeRoute.description.trim().length < 10);
+    }, {
+        message: 'Die Beschreibung der Umfahrung muss mindestens 10 Zeichen lang sein.',
+        path: ['alternativeRoute'],
+    })
 
 type ClosureFormData = z.infer<typeof closureSchema>
 
-type FieldErrors = Partial<Record<keyof ClosureFormData | 'location' | 'photos', string>>
+type FieldErrors = Partial<Record<keyof ClosureFormData | 'location' | 'photos' | 'alternativeRoute', string>>
 
 export function NewClosurePage() {
+
     const [title, setTitle] = useState<string>('')
     const [type, setType] = useState<string>('')
     const [startDate, setStartDate] = useState<string>('')
@@ -102,10 +120,20 @@ export function NewClosurePage() {
         address: '',
         coordinates: [],
     })
+    const [alternativeRoute, setAlternativeRoute] = useState<AlternativeRouteValue>({
+        enabled: false,
+        description: '',
+        coordinates: [],
+    })
 
     const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
     const [successMessage, setSuccessMessage] = useState<string>('')
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
+
+    useEffect(() => {
+        console.log('in NewClosurePage')
+        console.log(location)
+    }, [location])
 
     const createStorageSafeFileName = (fileName: string) => {
         const fileExtension = fileName.split('.').pop() ?? 'jpg'
@@ -141,6 +169,7 @@ export function NewClosurePage() {
             description,
             affectedModes,
             location,
+            alternativeRoute,
         })
 
         if (!validationResult.success) {
@@ -154,6 +183,7 @@ export function NewClosurePage() {
                 description: formattedErrors.description?.[0],
                 affectedModes: formattedErrors.affectedModes?.[0],
                 location: formattedErrors.location?.[0],
+                alternativeRoute: formattedErrors.alternativeRoute?.[0],
             })
 
             return
@@ -190,6 +220,11 @@ export function NewClosurePage() {
                 coordinates: data.location.coordinates,
                 address: data.location.address,
                 photoUrls: [],
+                alternativeRoute: data.alternativeRoute.enabled ? {
+                    description: data.alternativeRoute.description,
+                    coordinates: data.alternativeRoute.coordinates,
+                    verifiedByMunicipality: true,
+                } : null,
                 createdBy: currentUser.uid,
                 createdByEmail: currentUser.email,
                 createdAt: Timestamp.now(),
@@ -230,6 +265,11 @@ export function NewClosurePage() {
                 latitude: null,
                 longitude: null,
                 address: '',
+                coordinates: [],
+            })
+            setAlternativeRoute({
+                enabled: false,
+                description: '',
                 coordinates: [],
             })
         } catch (error) {
@@ -394,17 +434,26 @@ export function NewClosurePage() {
                                             onChange={setPhotos}
                                             errorMessage={fieldErrors.photos}/>
 
-                        {successMessage && (
-                            <p className='rounded-xl bg-green-50 px-4 py-3 text-sm font-semibold text-green-700'>
-                                {successMessage}
-                            </p>
-                        )}
+                        <AlternativeRouteSection value={alternativeRoute}
+                                                 onChange={setAlternativeRoute}
+                                                 errorMessage={fieldErrors.alternativeRoute}
+                                                 closureCenter={location.latitude && location.longitude ? {
+                                                     lat: location.latitude,
+                                                     lng: location.longitude,
+                                                 } : null}/>
+
+                        {
+                            successMessage && (
+                                <p className='rounded-xl bg-green-50 px-4 py-3 text-sm font-semibold text-green-700'>
+                                    {successMessage}
+                                </p>
+                            )
+                        }
 
                         <button
                             className='w-fit rounded-xl bg-pavio-primary px-5 py-3.5 font-bold text-white transition hover:bg-pavio-primary-hover disabled:cursor-not-allowed disabled:opacity-60'
                             type='submit'
-                            disabled={isSubmitting}
-                        >
+                            disabled={isSubmitting}>
                             {isSubmitting ? 'Speichert...' : 'Sperre speichern'}
                         </button>
                     </div>

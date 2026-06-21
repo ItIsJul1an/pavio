@@ -3,6 +3,8 @@ import {useEffect, useState} from 'react'
 import {useNavigate, useParams} from 'react-router-dom'
 import {auth, db} from '../firebase/firebase'
 import ClosureLocationMap, {type ClosureLocationValue} from "../components/form/map/ClosureLocationMap.tsx";
+import {ShieldCheck} from "lucide-react";
+import {GoogleMap, Marker, Polyline, useJsApiLoader} from "@react-google-maps/api";
 
 type ClosureDetail = {
     id: string
@@ -23,6 +25,14 @@ type ClosureDetail = {
         lng: number
     }[]
     photoUrls?: string[]
+    alternativeRoute?: {
+        description: string
+        coordinates: {
+            lat: number
+            lng: number
+        }[]
+        verifiedByMunicipality?: boolean
+    }
     source?: string
     createdAt?: Timestamp
     updatedAt?: Timestamp
@@ -93,6 +103,13 @@ const getStatusClasses = (status: ClosureStatus) => {
     }
 }
 
+const libraries: 'places'[] = ['places']
+
+const alternativeMapContainerStyle = {
+    width: '100%',
+    height: '280px',
+}
+
 export function ClosureDetailPage() {
 
     const {closureId} = useParams()
@@ -101,6 +118,11 @@ export function ClosureDetailPage() {
     const [closure, setClosure] = useState<ClosureDetail | null>(null)
     const [isLoading, setIsLoading] = useState<boolean>(true)
     const [errorMessage, setErrorMessage] = useState<string>('')
+
+    const {isLoaded: isMapLoaded} = useJsApiLoader({
+        googleMapsApiKey: import.meta.env.VITE_GOOGLE_PLACES_API_KEY,
+        libraries,
+    })
 
     useEffect(() => {
         const loadClosure = async () => {
@@ -191,6 +213,37 @@ export function ClosureDetailPage() {
         longitude: closure.longitude ?? null,
         address: closure.address ?? '',
         coordinates: closure.coordinates ?? [],
+    }
+
+    const hasAlternativeRoute = closure.alternativeRoute !== null && closure.alternativeRoute !== undefined
+
+    const alternativeRouteCenter = hasAlternativeRoute && closure.alternativeRoute!.coordinates.length > 0
+        ? {
+            lat: closure.alternativeRoute!.coordinates.reduce((sum, c) => sum + c.lat, 0) / closure.alternativeRoute!.coordinates.length,
+            lng: closure.alternativeRoute!.coordinates.reduce((sum, c) => sum + c.lng, 0) / closure.alternativeRoute!.coordinates.length,
+        }
+        : closure.latitude && closure.longitude
+            ? {lat: closure.latitude, lng: closure.longitude}
+            : {lat: 48.2082, lng: 16.3738}
+
+    const handleAlternativeMapLoad = (map: google.maps.Map) => {
+        if (!hasAlternativeRoute || !closure.alternativeRoute?.coordinates.length) {
+            return
+        }
+
+        const bounds = new google.maps.LatLngBounds()
+
+        closure.alternativeRoute.coordinates.forEach((coordinate) => {
+            bounds.extend(coordinate)
+        })
+
+        if (closure.alternativeRoute.coordinates.length === 1) {
+            map.setCenter(closure.alternativeRoute.coordinates[0])
+            map.setZoom(15)
+            return
+        }
+
+        map.fitBounds(bounds, 56)
     }
 
     return (
@@ -344,6 +397,91 @@ export function ClosureDetailPage() {
                                 </a>
                             ))}
                         </div>
+                    </section>
+                )}
+
+                {hasAlternativeRoute && (
+                    <section className='grid gap-4'>
+                        <div>
+                            <h2 className='text-xl font-black text-pavio-text'>
+                                Empfohlene Umfahrung
+                            </h2>
+                            {
+                                closure.alternativeRoute?.verifiedByMunicipality ?
+                                    <p className='mt-1 flex items-center gap-1.5 text-sm font-semibold text-emerald-600'>
+                                        <ShieldCheck size={14} strokeWidth={2.5}/>
+                                        Offizielle Umfahrungsempfehlung der Gemeinde.
+                                    </p> :
+                                    <p className='mt-1 text-sm text-pavio-muted'>
+                                        Keine offizielle Umfahrungsempfehlung der Gemeinde.
+                                    </p>
+                            }
+                        </div>
+
+                        {closure.alternativeRoute?.coordinates && closure.alternativeRoute.coordinates.length > 0 && isMapLoaded && (
+                            <div className='overflow-hidden rounded-2xl border border-pavio-border'>
+                                <GoogleMap
+                                    mapContainerStyle={alternativeMapContainerStyle}
+                                    center={alternativeRouteCenter}
+                                    zoom={14}
+                                    options={{
+                                        streetViewControl: false,
+                                        mapTypeControl: false,
+                                        fullscreenControl: true,
+                                        clickableIcons: false,
+                                    }}
+                                    onLoad={handleAlternativeMapLoad}
+                                >
+                                    <Polyline
+                                        path={closure.alternativeRoute.coordinates}
+                                        options={{
+                                            strokeColor: '#10b981',
+                                            strokeOpacity: 1,
+                                            strokeWeight: 5,
+                                        }}
+                                    />
+
+                                    {closure.alternativeRoute.coordinates.map((coordinate, index) => (
+                                        <Marker
+                                            key={`${coordinate.lat}-${coordinate.lng}-${index}`}
+                                            position={coordinate}
+                                            label={{
+                                                text: `${index + 1}`,
+                                                color: '#fff',
+                                                fontWeight: 'bold',
+                                            }}
+                                            icon={{
+                                                path: google.maps.SymbolPath.CIRCLE,
+                                                scale: 12,
+                                                fillColor: '#10b981',
+                                                fillOpacity: 1,
+                                                strokeColor: '#fff',
+                                                strokeWeight: 2,
+                                            }}
+                                            title={`Umfahrung · Punkt ${index + 1}`}
+                                        />
+                                    ))}
+                                </GoogleMap>
+                            </div>
+                        )}
+
+                        {closure.alternativeRoute?.coordinates && closure.alternativeRoute.coordinates.length > 0 && (
+                            <div className='rounded-xl bg-pavio-primary/5 px-4 py-3 text-sm text-pavio-muted'>
+                                    <span className='block'>
+                                        <strong className='text-pavio-text'>Route:</strong>{' '}
+                                        {closure.alternativeRoute.coordinates.length} Punkt{closure.alternativeRoute.coordinates.length === 1 ? '' : 'e'}
+                                    </span>
+                            </div>
+                        )}
+
+                        <article className='rounded-2xl border border-pavio-border bg-[#fbfafc] p-5'>
+                            <p className='text-xs font-black uppercase tracking-[0.08em] text-pavio-muted'>
+                                Beschreibung
+                            </p>
+                            <p className='mt-3 whitespace-pre-line text-sm font-medium leading-6 text-[#5d5669]'>
+                                {closure.alternativeRoute?.description || 'Keine Beschreibung vorhanden.'}
+                            </p>
+                        </article>
                     </section>
                 )}
             </section>

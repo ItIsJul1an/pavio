@@ -4,9 +4,10 @@ import {getDownloadURL, ref, uploadBytes} from 'firebase/storage'
 import ngeohash from 'ngeohash'
 import {useNavigate, useParams} from 'react-router-dom'
 import {z} from 'zod'
-import ClosurePhotoUpload, {type ClosurePhotoFile} from '../components/form/ClosurePhotoUpload'
+import ClosurePhotoUpload, {type ClosurePhotoFile} from '../components/form/photo_upload/ClosurePhotoUpload.tsx'
 import {auth, db, storage} from '../firebase/firebase'
 import ClosureLocationMap, {type ClosureLocationValue} from "../components/form/map/ClosureLocationMap.tsx";
+import AlternativeRouteSection, {type AlternativeRouteValue} from "../components/form/alternative/AlternativeRouteSection.tsx";
 
 const closureTypes = [
     'construction',
@@ -54,6 +55,14 @@ const closureSchema = z
                 }))
                 .min(1, 'Bitte markieren Sie einen Ort auf der Karte.'),
         }),
+        alternativeRoute: z.object({
+            enabled: z.boolean(),
+            description: z.string(),
+            coordinates: z.array(z.object({
+                lat: z.number(),
+                lng: z.number(),
+            })),
+        }),
     })
     .refine((data) => data.location.address.trim().length > 0, {
         message: 'Bitte wählen Sie eine Adresse über die Suche aus.',
@@ -83,10 +92,16 @@ const closureSchema = z
         message: 'Für eine Fläche müssen mindestens drei Punkte gesetzt werden.',
         path: ['location'],
     })
+    .refine((data) => {
+        return !(data.alternativeRoute.enabled && data.alternativeRoute.description.trim().length < 10);
+    }, {
+        message: 'Die Beschreibung der Umfahrung muss mindestens 10 Zeichen lang sein.',
+        path: ['alternativeRoute'],
+    })
 
 type ClosureFormData = z.infer<typeof closureSchema>
 
-type FieldErrors = Partial<Record<keyof ClosureFormData | 'location' | 'photos', string>>
+type FieldErrors = Partial<Record<keyof ClosureFormData | 'location' | 'photos' | 'alternativeRoute', string>>
 
 type ExistingClosure = {
     id: string
@@ -106,6 +121,14 @@ type ExistingClosure = {
         lng: number
     }[]
     photoUrls?: string[]
+    alternativeRoute?: {
+        description: string
+        coordinates: {
+            lat: number
+            lng: number
+        }[]
+        verifiedByMunicipality?: boolean
+    } | null
 }
 
 const toDateTimeLocalValue = (timestamp: Timestamp) => {
@@ -133,6 +156,11 @@ export function EditClosurePage() {
         latitude: null,
         longitude: null,
         address: '',
+        coordinates: [],
+    })
+    const [alternativeRoute, setAlternativeRoute] = useState<AlternativeRouteValue>({
+        enabled: false,
+        description: '',
         coordinates: [],
     })
 
@@ -192,6 +220,11 @@ export function EditClosurePage() {
                     address: loadedClosure.address ?? '',
                     coordinates: loadedClosure.coordinates ?? [],
                 })
+                setAlternativeRoute({
+                    enabled: loadedClosure.alternativeRoute !== null && loadedClosure.alternativeRoute !== undefined,
+                    description: loadedClosure.alternativeRoute?.description ?? '',
+                    coordinates: loadedClosure.alternativeRoute?.coordinates ?? [],
+                })
                 setLoadErrorMessage('')
             } catch (error) {
                 console.error('Fehler beim Laden der Sperre:', error)
@@ -242,6 +275,7 @@ export function EditClosurePage() {
             description,
             affectedModes,
             location,
+            alternativeRoute,
         })
 
         if (!validationResult.success) {
@@ -255,6 +289,7 @@ export function EditClosurePage() {
                 description: formattedErrors.description?.[0],
                 affectedModes: formattedErrors.affectedModes?.[0],
                 location: formattedErrors.location?.[0],
+                alternativeRoute: formattedErrors.alternativeRoute?.[0],
             })
 
             return
@@ -311,6 +346,11 @@ export function EditClosurePage() {
                 coordinates: data.location.coordinates,
                 address: data.location.address,
                 photoUrls: [...existingPhotoUrls, ...uploadedPhotoUrls],
+                alternativeRoute: data.alternativeRoute.enabled ? {
+                    description: data.alternativeRoute.description,
+                    coordinates: data.alternativeRoute.coordinates,
+                    verifiedByMunicipality: true,
+                } : null,
                 updatedAt: Timestamp.now(),
             })
 
@@ -566,11 +606,17 @@ export function EditClosurePage() {
                             </section>
                         )}
 
-                        <ClosurePhotoUpload
-                            value={photos}
-                            onChange={setPhotos}
-                            errorMessage={fieldErrors.photos}
-                        />
+                        <ClosurePhotoUpload value={photos}
+                                            onChange={setPhotos}
+                                            errorMessage={fieldErrors.photos}/>
+
+                        <AlternativeRouteSection value={alternativeRoute}
+                                                 onChange={setAlternativeRoute}
+                                                 errorMessage={fieldErrors.alternativeRoute}
+                                                 closureCenter={location.latitude && location.longitude ? {
+                                                     lat: location.latitude,
+                                                     lng: location.longitude,
+                                                 } : null}/>
 
                         {successMessage && (
                             <p className='rounded-xl bg-green-50 px-4 py-3 text-sm font-semibold text-green-700'>
