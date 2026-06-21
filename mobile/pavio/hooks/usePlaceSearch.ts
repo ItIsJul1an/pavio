@@ -3,16 +3,19 @@ import {Keyboard} from 'react-native'
 import type {LatLng} from 'react-native-maps'
 import type MapView from 'react-native-maps'
 import {GooglePlacePrediction, InputField, PlaceSuggestion} from '../shared/types/placesSearch'
-import {DEFAULT_START_LOCATION, MOCK_CLOSURES} from '../shared/constants/mapConstants'
+import {DEFAULT_START_LOCATION} from '../shared/constants/mapConstants'
 import useDebounce from './useDebounce'
 import {googlePlacesService} from '../lib/googlePlacesService'
 import {RouteInfo} from "../shared/types/routeInfo";
 import {getClosuresAffectingRoute} from "../shared/utils/routeHazards";
+import {Closure} from "../shared/types/closure";
+
 
 interface UsePlacesSearchOptions {
     debounceDelay?: number
     routeSearchDelay?: number
     mapRef?: RefObject<MapView | null>
+    closures?: Closure[]
 }
 
 interface UsePlacesSearchReturn {
@@ -58,7 +61,7 @@ const usePlacesSearch = (
     options: UsePlacesSearchOptions = {}
 ): UsePlacesSearchReturn => {
 
-    const {debounceDelay = 300, routeSearchDelay = 800, mapRef} = options
+    const {debounceDelay = 300, routeSearchDelay = 800, mapRef, closures = []} = options
 
     // Input states - these are ONLY for search queries, not confirmed values
     const [startValue, setStartValue] = useState('')
@@ -157,7 +160,7 @@ const usePlacesSearch = (
             if (routeResult) {
                 const affectedClosures = getClosuresAffectingRoute(
                     routeResult.coordinates,
-                    MOCK_CLOSURES
+                    closures
                 )
 
                 const checkedRoute: RouteInfo = {
@@ -184,7 +187,7 @@ const usePlacesSearch = (
         // Debounce the route search
         const timeoutId = setTimeout(searchRoute, routeSearchDelay)
         return () => clearTimeout(timeoutId)
-    }, [selectedStart, selectedDestination, isUsingCurrentLocation, mapRef, routeSearchDelay])
+    }, [selectedStart, selectedDestination, isUsingCurrentLocation, mapRef, routeSearchDelay, closures])
 
     const animateMapToCoordinate = useCallback(
         (coordinate: LatLng) => {

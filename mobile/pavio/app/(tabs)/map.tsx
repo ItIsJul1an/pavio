@@ -36,8 +36,9 @@ import {Closure} from "../../shared/types/closure"
 import {ClosureMarker} from "../../components/ui/map/marker/closureMarker"
 import {ClusterMarker} from "../../components/ui/map/marker/clusterMarker"
 
-import { useUserLocation } from '../../hooks/useUserLocation'
+import {useUserLocation} from '../../hooks/useUserLocation'
 import LocationPermissionModal from '../../components/ui/modal/LocationPermissionModal'
+import {subscribeToClosures} from '../../lib/collections/closures'
 
 const PROVIDER = Platform.OS === 'android' ? PROVIDER_GOOGLE : PROVIDER_DEFAULT
 
@@ -48,13 +49,31 @@ const MapScreen = () => {
     const mapRef = useRef<MapView | null>(null)
 
     const [selectedClosure, setSelectedClosure] = useState<Closure | null>(null)
+    const [closures, setClosures] = useState<Closure[]>([])
 
-    const { region: userRegion, permissionDenied, loading: locationLoading, retryPermission } = useUserLocation()
+    const {region: userRegion, permissionDenied, loading: locationLoading, retryPermission} = useUserLocation()
 
     // Custom hooks for clean separation of concerns
     const routeOverlay = useRouteOverlay()
 
     const placesSearch = usePlacesSearch({mapRef})
+
+    useEffect(() => {
+        return subscribeToClosures(
+            setClosures,
+            (error) => {
+                console.error('[Closures] Fehler beim Laden der Sperren:', error)
+            },
+        )
+    }, [])
+
+    const visibleClosures = useMemo(() => {
+        const now = new Date()
+
+        return closures.filter((closure) => {
+            return !(closure.endDate && closure.endDate < now);
+        })
+    }, [closures])
 
     const activeDrawerKey = useMemo(() => {
         if (!placesSearch.route) return 'destinations'
@@ -200,13 +219,58 @@ const MapScreen = () => {
                               preserveClusterPressBehavior={false}>
                 {/* Closure Markers */}
                 {
-                    MOCK_CLOSURES.map((closure) => (
+                    visibleClosures.map((closure) => (
                         <ClosureMarker key={closure.id}
                                        closure={closure}
-                                       coordinate={{ latitude: closure.latitude, longitude: closure.longitude }}
+                                       coordinate={{latitude: closure.latitude, longitude: closure.longitude}}
                                        isSelected={selectedClosure?.id === closure.id}
                                        onPress={handleClosurePress}/>
                     ))
+                }
+
+                {/* Closure Lines */}
+                {
+                    visibleClosures
+                        .filter((closure) => closure.geometryType === 'line' && (closure.coordinates?.length ?? 0) > 1)
+                        .map((closure) => (
+                            <Polyline
+                                key={`closure-line-${closure.id}`}
+                                coordinates={closure.coordinates!}
+                                strokeColor='#dc2626'
+                                strokeWidth={5}
+                                lineDashPattern={[8, 6]}
+                            />
+                        ))
+                }
+
+                {/* Closure Polygons */}
+                {
+                    visibleClosures
+                        .filter((closure) => closure.geometryType === 'polygon' && (closure.polygon?.length ?? 0) > 2)
+                        .map((closure) => (
+                            <Polygon
+                                key={`closure-polygon-${closure.id}`}
+                                coordinates={closure.polygon!}
+                                fillColor='rgba(220, 38, 38, 0.22)'
+                                strokeColor='#dc2626'
+                                strokeWidth={2}
+                            />
+                        ))
+                }
+
+                {/* Alternative Routes from municipalities */}
+                {
+                    visibleClosures
+                        .filter((closure) => (closure.alternativeRoute?.coordinates.length ?? 0) > 1)
+                        .map((closure) => (
+                            <Polyline
+                                key={`closure-alternative-route-${closure.id}`}
+                                coordinates={closure.alternativeRoute!.coordinates}
+                                strokeColor='#10b981'
+                                strokeWidth={4}
+                                lineDashPattern={[12, 8]}
+                            />
+                        ))
                 }
 
                 {/* Selected Start Marker (when not using current location) */}
@@ -218,34 +282,6 @@ const MapScreen = () => {
                                 pinColor='#2563eb'/>
                     )
                 }
-
-                {/* Selected Destination Marker */}
-                {
-                    placesSearch.selectedDestination && (
-                        <Marker coordinate={placesSearch.selectedDestination.coordinate}
-                                title={placesSearch.selectedDestination.label}
-                                description={placesSearch.selectedDestination.subtitle}
-                                pinColor='#111111'/>
-                    )
-                }
-
-                {/* Route Polyline */}
-                {
-                    placesSearch.route && (
-                        <Polyline
-                            coordinates={placesSearch.route.coordinates}
-                            strokeColor={placesSearch.route.isBlocked ? '#ef4444' : '#22c55e'}
-                            strokeWidth={5}
-                            lineDashPattern={[0]}
-                        />
-                    )
-                }
-
-                {/* Closed Area Polygon */}
-                <Polygon coordinates={CLOSED_AREA_POLYGON}
-                         fillColor='rgba(220, 38, 38, 0.2)'
-                         strokeColor='#dc2626'
-                         strokeWidth={2}/>
             </ClusteredMapView>
 
             {/* Search Bar (collapsed state) */}
@@ -304,7 +340,7 @@ const MapScreen = () => {
             {/* fallback when location permission is denied */}
             {
                 permissionDenied && (
-                    <LocationPermissionModal onRetry={retryPermission} />
+                    <LocationPermissionModal onRetry={retryPermission}/>
                 )
             }
         </View>

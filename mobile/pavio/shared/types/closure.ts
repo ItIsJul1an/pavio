@@ -6,6 +6,8 @@ type ClosureType =
     | 'traffic_lights'
     | 'congestion'
     | 'event'
+    | 'market'
+    | 'procession'
     | 'hazard'
     | 'other'
 
@@ -28,6 +30,9 @@ interface Closure {
     longitude: number
     /** Polygon coordinates for area closures (optional) */
     polygon?: LatLng[]
+    /** Line coordinates for road/route closures (optional) */
+    coordinates?: LatLng[]
+    geometryType?: 'point' | 'line' | 'polygon'
     dateRange?: string
     startDate?: Date
     endDate?: Date
@@ -38,8 +43,13 @@ interface Closure {
     photoUrls?: string[]
     /** Is this a recurring event? */
     isRecurring?: boolean
-    /** Recurrence pattern (e.g., 'weekly', 'monthly', ...) */
+    /** Recurrence pattern (e.g. 'weekly', 'monthly', ...) */
     recurrencePattern?: string
+    alternativeRoute?: {
+        description?: string
+        coordinates: LatLng[]
+        verifiedByMunicipality?: boolean
+    }
     geohash: string
 }
 

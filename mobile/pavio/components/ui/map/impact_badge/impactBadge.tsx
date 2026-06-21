@@ -1,6 +1,6 @@
 import React from 'react'
 import {View, Text, StyleSheet} from 'react-native'
-import {ImpactStatus} from '../../../../shared/types/closures'
+import {ImpactStatus} from '../../../../shared/types/closure'
 
 interface ImpactBadgeProps {
     status: ImpactStatus

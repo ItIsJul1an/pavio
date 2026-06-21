@@ -1,6 +1,6 @@
 import React, {memo} from 'react'
 import {Marker} from 'react-native-maps'
-import {Closures} from '../../../../shared/types/closures'
+import {Closure} from '../../../../shared/types/closure'
 import {MARKER_IMAGES} from '../../../../shared/constants/markerImages'
 
 interface ClosureMarkerProps {
@@ -8,9 +8,9 @@ interface ClosureMarkerProps {
         latitude: number
         longitude: number
     }
-    closure: Closures
+    closure: Closure
     isSelected?: boolean
-    onPress?: (closure: Closures) => void
+    onPress?: (closure: Closure) => void
 }
 
 const ClosureMarker = memo(({coordinate, closure, isSelected = false, onPress}: ClosureMarkerProps) => {
