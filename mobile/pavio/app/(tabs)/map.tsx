@@ -208,7 +208,6 @@ const MapScreen = () => {
 
     const handleClosurePress = useCallback((closure: Closure) => {
         setSelectedClosure(closure)
-        // TODO: Optionally open a bottom sheet with closure details
     }, [])
 
     // Handler to center map on user location
