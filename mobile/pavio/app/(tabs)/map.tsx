@@ -443,9 +443,12 @@ const MapScreen = () => {
                                 showBackdrop={false}
                                 enableClose={false}
                                 style={styles.drawer}>
-                            {
-                                renderDrawerContent()
-                            }
+
+                            <AnimatedDrawerContentSwitcher activeKey={activeDrawerKey}>
+                                {
+                                    renderDrawerContent()
+                                }
+                            </AnimatedDrawerContentSwitcher>
                         </Drawer>
                     </View>
                 )

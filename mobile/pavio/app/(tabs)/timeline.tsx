@@ -312,9 +312,10 @@ export default function Timeline() {
                             onClose={() => setSelectedClosure(null)}
                             showBackdrop
                             enableClose>
-                        <RouteHazardDrawerContent
-                            route={{affectedClosures: [selectedClosure]} as unknown as RouteInfo}
-                        />
+                        <AnimatedDrawerContentSwitcher activeKey={selectedClosure?.id ?? 'empty'}>
+                            <RouteHazardDrawerContent
+                                route={{affectedClosures: [selectedClosure]} as unknown as RouteInfo}/>
+                        </AnimatedDrawerContentSwitcher>
                     </Drawer>
                 )
             }
@@ -325,201 +326,329 @@ export default function Timeline() {
 const styles = StyleSheet.create({
     screen: {
         flex: 1,
-        backgroundColor: '#FFFFFF',
-    },
+        backgroundColor:
+            '#FFFFFF',
+    }
+    ,
     container: {
         flex: 1,
-    },
+    }
+    ,
     scrollContent: {
         paddingHorizontal: 16,
-        paddingBottom: 32,
-    },
+        paddingBottom:
+            32,
+    }
+    ,
     header: {
         paddingTop: 24,
-        paddingBottom: 16,
-    },
+        paddingBottom:
+            16,
+    }
+    ,
     heading: {
         fontSize: 28,
-        fontWeight: '700',
-        color: '#0D0221',
-    },
+        fontWeight:
+            '700',
+        color:
+            '#0D0221',
+    }
+    ,
     subtitle: {
         marginTop: 4,
-        fontSize: 15,
-        color: '#564E64',
-        lineHeight: 20,
-    },
+        fontSize:
+            15,
+        color:
+            '#564E64',
+        lineHeight:
+            20,
+    }
+    ,
     filterContainer: {
         flexDirection: 'row',
-        gap: 8,
-        marginBottom: 24,
-    },
+        gap:
+            8,
+        marginBottom:
+            24,
+    }
+    ,
     filterButton: {
         paddingHorizontal: 16,
-        paddingVertical: 10,
-        borderRadius: 999,
-        backgroundColor: '#FFFFFF',
-        borderWidth: 1,
-        borderColor: '#C3C0C8',
-    },
+        paddingVertical:
+            10,
+        borderRadius:
+            999,
+        backgroundColor:
+            '#FFFFFF',
+        borderWidth:
+            1,
+        borderColor:
+            '#C3C0C8',
+    }
+    ,
     filterButtonActive: {
         backgroundColor: '#0D0221',
-        borderColor: '#0D0221',
-    },
+        borderColor:
+            '#0D0221',
+    }
+    ,
     filterText: {
         fontSize: 14,
-        fontWeight: '600',
-        color: '#0D0221',
-    },
+        fontWeight:
+            '600',
+        color:
+            '#0D0221',
+    }
+    ,
     filterTextActive: {
         color: '#FFFFFF',
-    },
+    }
+    ,
     monthSection: {
         marginBottom: 24,
-    },
+    }
+    ,
     monthLabel: {
         fontSize: 12,
-        fontWeight: '700',
-        color: '#564E64',
-        letterSpacing: 1.5,
-        marginBottom: 12,
-        marginLeft: 56,
-    },
+        fontWeight:
+            '700',
+        color:
+            '#564E64',
+        letterSpacing:
+            1.5,
+        marginBottom:
+            12,
+        marginLeft:
+            56,
+    }
+    ,
     timelineContainer: {
         position: 'relative',
-    },
+    }
+    ,
     timelineLine: {
         position: 'absolute',
-        left: 21,
-        top: 8,
-        bottom: 8,
-        width: 2,
-        backgroundColor: '#E7E6E9',
-        borderRadius: 1,
-    },
+        left:
+            21,
+        top:
+            8,
+        bottom:
+            8,
+        width:
+            2,
+        backgroundColor:
+            '#E7E6E9',
+        borderRadius:
+            1,
+    }
+    ,
     closureItem: {
         flexDirection: 'row',
-        marginBottom: 16,
-        alignItems: 'flex-start',
-        gap: 12,
-    },
+        marginBottom:
+            16,
+        alignItems:
+            'flex-start',
+        gap:
+            12,
+    }
+    ,
     railColumn: {
         width: 44,
-        alignItems: 'center',
-        paddingTop: 6,
-    },
+        alignItems:
+            'center',
+        paddingTop:
+            6,
+    }
+    ,
     dayCircle: {
         width: 30,
-        height: 30,
-        borderRadius: 20,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 2,
-        borderColor: '#FFFFFF',
-        zIndex: 1,
-    },
+        height:
+            30,
+        borderRadius:
+            20,
+        alignItems:
+            'center',
+        justifyContent:
+            'center',
+        borderWidth:
+            2,
+        borderColor:
+            '#FFFFFF',
+        zIndex:
+            1,
+    }
+    ,
     dayCircleText: {
         fontSize: 12,
-        fontWeight: '700',
-        color: '#FFFFFF',
-    },
+        fontWeight:
+            '700',
+        color:
+            '#FFFFFF',
+    }
+    ,
     cardContainer: {
         flex: 1,
-    },
+    }
+    ,
     card: {
         backgroundColor: '#FFFFFF',
-        borderRadius: 14,
-        flexDirection: 'row',
-        overflow: 'hidden',
-        borderWidth: 1,
-        borderColor: '#E7E6E9',
-        shadowColor: '#000',
-        shadowOffset: {width: 0, height: 2},
+        borderRadius:
+            14,
+        flexDirection:
+            'row',
+        overflow:
+            'hidden',
+        borderWidth:
+            1,
+        borderColor:
+            '#E7E6E9',
+        shadowColor:
+            '#000',
+        shadowOffset:
+            {
+                width: 0, height:
+                    2
+            }
+        ,
         shadowOpacity: 0.04,
-        shadowRadius: 8,
-        elevation: 2,
-    },
+        shadowRadius:
+            8,
+        elevation:
+            2,
+    }
+    ,
     cardColorBar: {
         width: 4,
-    },
+    }
+    ,
     cardContent: {
         flex: 1,
-        padding: 14,
-    },
+        padding:
+            14,
+    }
+    ,
     cardHeader: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'flex-start',
-        marginBottom: 6,
-    },
+        justifyContent:
+            'space-between',
+        alignItems:
+            'flex-start',
+        marginBottom:
+            6,
+    }
+    ,
     typeLabel: {
         fontSize: 12,
-        fontWeight: '500',
-        color: '#564E64',
-    },
+        fontWeight:
+            '500',
+        color:
+            '#564E64',
+    }
+    ,
     durationBadge: {
         paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: 8,
-        backgroundColor: '#F3F2F4',
-    },
+        paddingVertical:
+            4,
+        borderRadius:
+            8,
+        backgroundColor:
+            '#F3F2F4',
+    }
+    ,
     durationText: {
         fontSize: 12,
-        fontWeight: '600',
-        color: '#0D0221',
-    },
+        fontWeight:
+            '600',
+        color:
+            '#0D0221',
+    }
+    ,
     cardTitle: {
         fontSize: 16,
-        fontWeight: '700',
-        color: '#0D0221',
-        marginBottom: 4,
-    },
+        fontWeight:
+            '700',
+        color:
+            '#0D0221',
+        marginBottom:
+            4,
+    }
+    ,
     cardDescription: {
         fontSize: 14,
-        color: '#564E64',
-        lineHeight: 20,
-    },
+        color:
+            '#564E64',
+        lineHeight:
+            20,
+    }
+    ,
     emptyState: {
         alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: 64,
-    },
+        justifyContent:
+            'center',
+        paddingVertical:
+            64,
+    }
+    ,
     emptyText: {
         fontSize: 15,
-        color: '#564E64',
-        textAlign: 'center',
-    },
+        color:
+            '#564E64',
+        textAlign:
+            'center',
+    }
+    ,
     loadingContainer: {
         alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: 64,
-    },
+        justifyContent:
+            'center',
+        paddingVertical:
+            64,
+    }
+    ,
     loadingText: {
         marginTop: 12,
-        fontSize: 15,
-        color: '#564E64',
-    },
+        fontSize:
+            15,
+        color:
+            '#564E64',
+    }
+    ,
     errorContainer: {
         alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: 64,
-        paddingHorizontal: 16,
-    },
+        justifyContent:
+            'center',
+        paddingVertical:
+            64,
+        paddingHorizontal:
+            16,
+    }
+    ,
     errorText: {
         fontSize: 15,
-        color: '#C8443D',
-        textAlign: 'center',
-        marginBottom: 12,
-    },
+        color:
+            '#C8443D',
+        textAlign:
+            'center',
+        marginBottom:
+            12,
+    }
+    ,
     retryButton: {
         paddingHorizontal: 16,
-        paddingVertical: 8,
-        borderRadius: 14,
-        backgroundColor: '#0D0221',
-    },
+        paddingVertical:
+            8,
+        borderRadius:
+            14,
+        backgroundColor:
+            '#0D0221',
+    }
+    ,
     retryButtonText: {
         fontSize: 14,
-        fontWeight: '600',
-        color: '#FFFFFF',
-    },
+        fontWeight:
+            '600',
+        color:
+            '#FFFFFF',
+    }
+    ,
 })

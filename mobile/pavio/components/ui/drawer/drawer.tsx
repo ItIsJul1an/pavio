@@ -358,10 +358,17 @@ export const Drawer = forwardRef<DrawerRef, DrawerProps>(
         // Determine if drawer should handle the gesture
         const shouldDrawerHandleGesture = useCallback((dy: number): boolean => {
             if (isDraggingHeader.current) return true
-            if (isScrolledToTop.current && dy > 0) return true
 
-            return isScrolledToBottom.current && dy < 0
-                && currentSnapIndexRef.current < snapPointsInPixels.length - 1
+            const isExpanded = currentSnapIndexRef.current >= snapPointsInPixels.length - 1
+
+            // Nach unten wischen am oberen Scroll-Ende -> Drawer collapsen/schliessen
+            if (dy > 0 && isScrolledToTop.current) return true
+
+            // Nach oben wischen, solange noch nicht voll expandiert -> Drawer expandieren
+            if (dy < 0 && !isExpanded) return true
+
+            // sonst: ScrollView scrollt selbst
+            return false
         }, [snapPointsInPixels.length])
 
         const headerPanResponder = useMemo(() =>
