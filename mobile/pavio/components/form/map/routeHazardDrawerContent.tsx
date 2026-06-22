@@ -133,35 +133,35 @@ const RouteHazardDrawerContent = ({
     }
 
     return (
-        <ScrollView style={styles.scrollContainer}
-                    contentContainerStyle={styles.container}
-                    showsVerticalScrollIndicator={false}>
+        <View style={styles.container}>
 
             {/* Multiple Closures Navigation */}
-            {hasMultipleClosures && (
-                <View style={styles.paginationContainer}>
-                    <Pressable style={styles.paginationButton}
-                               hitSlop={8}
-                               onPress={handlePrevious}
-                               accessibilityLabel='Vorherige Sperre'>
-                        <ChevronLeft size={20} color='#374151'/>
-                    </Pressable>
+            {
+                hasMultipleClosures && (
+                    <View style={styles.paginationContainer}>
+                        <Pressable style={styles.paginationButton}
+                                   hitSlop={8}
+                                   onPress={handlePrevious}
+                                   accessibilityLabel='Vorherige Sperre'>
+                            <ChevronLeft size={20} color='#374151'/>
+                        </Pressable>
 
-                    <View style={styles.paginationInfo}>
-                        <AlertTriangle size={14} color='#b45309'/>
-                        <Text style={styles.paginationText}>
-                            Sperre {currentIndex + 1} von {affectedClosures.length}
-                        </Text>
+                        <View style={styles.paginationInfo}>
+                            <AlertTriangle size={14} color='#b45309'/>
+                            <Text style={styles.paginationText}>
+                                Sperre {currentIndex + 1} von {affectedClosures.length}
+                            </Text>
+                        </View>
+
+                        <Pressable style={styles.paginationButton}
+                                   hitSlop={8}
+                                   onPress={handleNext}
+                                   accessibilityLabel='Nächste Sperre'>
+                            <ChevronRight size={20} color='#374151'/>
+                        </Pressable>
                     </View>
-
-                    <Pressable style={styles.paginationButton}
-                               hitSlop={8}
-                               onPress={handleNext}
-                               accessibilityLabel='Nächste Sperre'>
-                        <ChevronRight size={20} color='#374151'/>
-                    </Pressable>
-                </View>
-            )}
+                )
+            }
 
             {/* Header Row */}
             <View style={styles.headerRow}>
@@ -194,95 +194,117 @@ const RouteHazardDrawerContent = ({
 
             {/* Meta Information */}
             <View style={styles.metaRow}>
-                {closure.dateRange && (
-                    <View style={styles.metaChip}>
-                        <CalendarDays size={14} color='#6b7280'/>
-                        <Text style={styles.metaChipText}>{closure.dateRange}</Text>
-                    </View>
-                )}
+                {
+                    closure.dateRange && (
+                        <View style={styles.metaChip}>
+                            <CalendarDays size={14} color='#6b7280'/>
+                            <Text style={styles.metaChipText}>{closure.dateRange}</Text>
+                        </View>
+                    )
+                }
 
-                {remainingLabel && (
-                    <View style={styles.remainingChip}>
-                        <Text style={styles.remainingChipText}>{remainingLabel}</Text>
-                    </View>
-                )}
+                {
+                    remainingLabel && (
+                        <View style={styles.remainingChip}>
+                            <Text style={styles.remainingChipText}>{remainingLabel}</Text>
+                        </View>
+                    )
+                }
 
-                {closure.geometryType && (
-                    <View style={styles.metaChip}>
-                        <MapPin size={14} color='#6b7280'/>
-                        <Text style={styles.metaChipText}>
-                            {GEOMETRY_LABELS[closure.geometryType] ?? closure.geometryType}
-                        </Text>
-                    </View>
-                )}
+                {
+                    closure.geometryType && (
+                        <View style={styles.metaChip}>
+                            <MapPin size={14} color='#6b7280'/>
+                            <Text style={styles.metaChipText}>
+                                {GEOMETRY_LABELS[closure.geometryType] ?? closure.geometryType}
+                            </Text>
+                        </View>
+                    )
+                }
             </View>
 
             {/* Description */}
-            {closure.description ? (
-                <Text style={styles.description}>{closure.description}</Text>
-            ) : (
-                <Text style={styles.noDescription}>Keine Beschreibung verfügbar.</Text>
-            )}
+            {
+                closure.description ? (
+                    <Text style={styles.description}>{closure.description}</Text>
+                ) : (
+                    <Text style={styles.noDescription}>Keine Beschreibung verfügbar.</Text>
+                )
+            }
 
             {/* Source */}
-            {closure.source && (
-                <Text style={styles.source}>Quelle: {closure.source}</Text>
-            )}
+            {
+                closure.source && (
+                    <Text style={styles.source}>Quelle: {closure.source}</Text>
+                )
+            }
 
             {/* Photos Section (Municipality only) */}
-            {hasPhotos && (
-                <View style={styles.photosSection}>
-                    <Text style={styles.sectionLabel}>FOTOS</Text>
-                    <ScrollView horizontal
-                                showsHorizontalScrollIndicator={false}
-                                contentContainerStyle={styles.photosContainer}>
-                        {closure.photoUrls!.map((photoUrl, index) => (
-                            <Image key={`photo-${index}`}
-                                   source={{uri: photoUrl}}
-                                   style={styles.photo}
-                                   resizeMode='cover'/>
-                        ))}
-                    </ScrollView>
-                </View>
-            )}
+            {
+                hasPhotos && (
+                    <View style={styles.photosSection}>
+                        <Text style={styles.sectionLabel}>FOTOS</Text>
+                        <ScrollView horizontal
+                                    showsHorizontalScrollIndicator={false}
+                                    contentContainerStyle={styles.photosContainer}>
+                            {
+                                closure.photoUrls!.map((photoUrl, index) => (
+                                    <Image key={`photo-${index}`}
+                                           source={{uri: photoUrl}}
+                                           style={styles.photo}
+                                           resizeMode='cover'/>
+                                ))
+                            }
+                        </ScrollView>
+                    </View>
+                )
+            }
 
             {/* Alternative Route Section (Municipality only) */}
-            {hasAlternativeRoute && (
-                <View style={styles.alternativeRouteSection}>
-                    <View style={styles.alternativeRouteHeader}>
-                        <Route size={16} color='#059669'/>
-                        <Text style={styles.alternativeRouteTitle}>Empfohlene Umfahrung</Text>
-                        {closure.alternativeRoute!.verifiedByMunicipality && (
-                            <View style={styles.verifiedSmallBadge}>
-                                <ShieldCheck size={10} color='#059669'/>
-                            </View>
-                        )}
-                    </View>
+            {
+                hasAlternativeRoute && (
+                    <View style={styles.alternativeRouteSection}>
+                        <View style={styles.alternativeRouteHeader}>
+                            <Route size={16} color='#059669'/>
+                            <Text style={styles.alternativeRouteTitle}>Empfohlene Umfahrung</Text>
+                            {
+                                closure.alternativeRoute!.verifiedByMunicipality && (
+                                    <View style={styles.verifiedSmallBadge}>
+                                        <ShieldCheck size={10} color='#059669'/>
+                                    </View>
+                                )
+                            }
+                        </View>
 
-                    {closure.alternativeRoute!.description && (
-                        <Text style={styles.alternativeRouteDescription}>
-                            {closure.alternativeRoute!.description}
-                        </Text>
-                    )}
+                        {
+                            closure.alternativeRoute!.description && (
+                                <Text style={styles.alternativeRouteDescription}>
+                                    {closure.alternativeRoute!.description}
+                                </Text>
+                            )
+                        }
 
-                    <View style={styles.alternativeRouteInfo}>
-                        <MapPin size={14} color='#6b7280'/>
-                        <Text style={styles.alternativeRouteInfoText}>
-                            {closure.alternativeRoute!.coordinates.length} Wegpunkte
-                        </Text>
+                        <View style={styles.alternativeRouteInfo}>
+                            <MapPin size={14} color='#6b7280'/>
+                            <Text style={styles.alternativeRouteInfoText}>
+                                {closure.alternativeRoute!.coordinates.length} Wegpunkte
+                            </Text>
+                        </View>
                     </View>
-                </View>
-            )}
+                )
+            }
 
             {/* Additional Info for minimal closures (e.g., ASFINAG) */}
-            {!isMunicipalityClosure && !hasImpacts && !hasAlternativeRoute && (
-                <View style={styles.minimalInfoNotice}>
-                    <Info size={16} color='#6b7280'/>
-                    <Text style={styles.minimalInfoText}>
-                        Diese Meldung enthält nur Basisinformationen.
-                    </Text>
-                </View>
-            )}
+            {
+                !isMunicipalityClosure && !hasImpacts && !hasAlternativeRoute && (
+                    <View style={styles.minimalInfoNotice}>
+                        <Info size={16} color='#6b7280'/>
+                        <Text style={styles.minimalInfoText}>
+                            Diese Meldung enthält nur Basisinformationen.
+                        </Text>
+                    </View>
+                )
+            }
 
             {
                 (onStartAlternativeNavigation || onSaveRoute) && (
@@ -310,7 +332,7 @@ const RouteHazardDrawerContent = ({
                     </>
                 )
             }
-        </ScrollView>
+        </View>
     )
 }
 

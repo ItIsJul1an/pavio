@@ -17,6 +17,7 @@ import {subscribeToUpcomingClosures} from '../../lib/collections/closures'
 import {Drawer} from "../../components/ui/drawer/drawer";
 import {RouteHazardDrawerContent} from "../../components/form/map/routeHazardDrawerContent";
 import {RouteInfo} from "../../shared/types/routeInfo";
+import {AnimatedDrawerContentSwitcher} from "../../components/form/map/animatedDrawerContentSwitcher";
 
 type FilterType = 'all' | 'routes' | 'construction'
 
@@ -210,7 +211,7 @@ export default function Timeline() {
                                 <View key={closure.id} style={styles.closureItem}>
                                     <View style={styles.railColumn}>
                                         <View style={[styles.dayCircle, {backgroundColor: dotColor}]}>
-                                            <Text style={styles.dayCircleText}>{dayNumber}</Text>
+                                            <Text style={styles.dayCircleText}>{dayNumber}.</Text>
                                         </View>
                                     </View>
 
@@ -304,14 +305,16 @@ export default function Timeline() {
             </ScrollView>
 
             {
-                selectedClosure && (
+                selectedClosure !== null && (
                     <Drawer snapPoints={['60%', '95%']}
                             initialSnapIndex={0}
                             visible
                             onClose={() => setSelectedClosure(null)}
                             showBackdrop
                             enableClose>
-                        <RouteHazardDrawerContent route={{affectedClosures: [selectedClosure]} as RouteInfo}/>
+                        <RouteHazardDrawerContent
+                            route={{affectedClosures: [selectedClosure]} as unknown as RouteInfo}
+                        />
                     </Drawer>
                 )
             }

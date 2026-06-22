@@ -438,17 +438,14 @@ const MapScreen = () => {
                         <Drawer ref={routeOverlay.drawerRef}
                                 snapPoints={drawerSnapPoints}
                                 initialSnapIndex={0}
-                                visible={routeOverlay.drawerVisible}
+                                visible
                                 onClose={routeOverlay.handleDrawerClose}
                                 showBackdrop={false}
                                 enableClose={false}
                                 style={styles.drawer}>
-
-                            <AnimatedDrawerContentSwitcher activeKey={activeDrawerKey}>
-                                {
-                                    renderDrawerContent()
-                                }
-                            </AnimatedDrawerContentSwitcher>
+                            {
+                                renderDrawerContent()
+                            }
                         </Drawer>
                     </View>
                 )
@@ -475,7 +472,7 @@ const SearchBar: React.FC<SearchBarProps> = ({topOffset, label, onPress}) => {
             styles.searchBar,
             {top: topOffset, backgroundColor: theme.colors.surface},
         ]} onPress={onPress}>
-            <Search size={22} color={theme.colors.iconMuted} />
+            <Search size={22} color={theme.colors.iconMuted}/>
             <AppText
                 variant="body"
                 color={theme.colors.textSecondary}
