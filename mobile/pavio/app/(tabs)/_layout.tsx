@@ -1,9 +1,20 @@
 import {Tabs} from "expo-router";
 import {Map, Clock, Navigation, User} from 'lucide-react-native';
+import {useTheme} from "../../shared/theme/themeProvider";
 
 export default function TabLayout() {
+
+    const theme = useTheme()
     return (
-        <Tabs screenOptions={{headerShown: false, tabBarActiveTintColor: '#0D0221', tabBarInactiveTintColor: '#A3A3A3'}}>
+        <Tabs screenOptions={{
+            headerShown: false,
+            tabBarActiveTintColor: theme.colors.primary,
+            tabBarInactiveTintColor: theme.colors.textSecondary,
+            tabBarStyle: {
+                backgroundColor: theme.colors.surface,
+                borderTopColor: theme.colors.border,
+            },
+        }}>
             <Tabs.Screen
                 name="map"
                 options={{title: 'Karte', tabBarIcon: ({color}) => <Map size={20} color={color}/>}}

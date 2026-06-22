@@ -120,9 +120,14 @@ const MapScreen = () => {
     // Hide/Show Tab Bar based on route overlay visibility
     useEffect(() => {
         navigation.setOptions({
-            tabBarStyle: routeOverlay.isVisible ? {display: 'none'} : undefined,
+            tabBarStyle: routeOverlay.isVisible
+                ? { display: 'none' }
+                : {
+                    backgroundColor: theme.colors.surface,
+                    borderTopColor: theme.colors.border,
+                },
         })
-    }, [routeOverlay.isVisible, navigation])
+    }, [routeOverlay.isVisible, navigation, theme])
 
     // permission
     useEffect(() => {
