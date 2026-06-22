@@ -18,7 +18,7 @@ import {
     PROVIDER_DEFAULT,
 } from 'react-native-maps'
 import type MapView from 'react-native-maps'
-import {Search} from 'lucide-react-native'
+import {Crosshair, Search} from 'lucide-react-native'
 import {Drawer, SnapPoint} from '../../components/ui/drawer/drawer'
 import useRouteOverlay from '../../hooks/useRouteOverlay'
 import usePlacesSearch from '../../hooks/usePlaceSearch'
@@ -41,29 +41,52 @@ import LocationPermissionModal from '../../components/ui/modal/LocationPermissio
 import {subscribeToClosures} from '../../lib/collections/closures'
 import {useTheme} from "../../shared/theme/themeProvider";
 import {AppText} from "../../components/form/appText";
-import { darkMapStyle } from '../../shared/theme/darkMapStyle'
+import {darkMapStyle} from '../../shared/theme/darkMapStyle'
+
+// Radius für "in der Nähe" in Metern
+const NEARBY_RADIUS_METERS = 2_000
+
+// Haversine Distanzberechnung
+const getDistanceFromLatLonInMeters = (
+    lat1: number,
+    lon1: number,
+    lat2: number,
+    lon2: number
+): number => {
+    const R = 6371000 // Erdradius in Metern
+    const dLat = ((lat2 - lat1) * Math.PI) / 180
+    const dLon = ((lon2 - lon1) * Math.PI) / 180
+    const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos((lat1 * Math.PI) / 180) *
+        Math.cos((lat2 * Math.PI) / 180) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2)
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+    return R * c
+}
 
 const PROVIDER = Platform.OS === 'android' ? PROVIDER_GOOGLE : PROVIDER_DEFAULT
 
 const MINIMAL_MAP_STYLE_LIGHT = [
-    { featureType: 'poi', elementType: 'labels', stylers: [{ visibility: 'off' }] },
-    { featureType: 'poi.business', stylers: [{ visibility: 'off' }] },
-    { featureType: 'poi.park', elementType: 'labels', stylers: [{ visibility: 'off' }] },
-    { featureType: 'transit', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
-    { featureType: 'road', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
-    { featureType: 'administrative.land_parcel', stylers: [{ visibility: 'off' }] },
-    { featureType: 'administrative.neighborhood', stylers: [{ visibility: 'off' }] },
+    {featureType: 'poi', elementType: 'labels', stylers: [{visibility: 'off'}]},
+    {featureType: 'poi.business', stylers: [{visibility: 'off'}]},
+    {featureType: 'poi.park', elementType: 'labels', stylers: [{visibility: 'off'}]},
+    {featureType: 'transit', elementType: 'labels.icon', stylers: [{visibility: 'off'}]},
+    {featureType: 'road', elementType: 'labels.icon', stylers: [{visibility: 'off'}]},
+    {featureType: 'administrative.land_parcel', stylers: [{visibility: 'off'}]},
+    {featureType: 'administrative.neighborhood', stylers: [{visibility: 'off'}]},
 ]
 
 const MINIMAL_MAP_STYLE_DARK = [
     ...MINIMAL_MAP_STYLE_LIGHT,
-    { elementType: 'geometry', stylers: [{ color: '#1d1f27' }] },
-    { elementType: 'labels.text.fill', stylers: [{ color: '#8a8fa3' }] },
-    { elementType: 'labels.text.stroke', stylers: [{ color: '#1d1f27' }] },
-    { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#2c2f3a' }] },
-    { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#3a3d4a' }] },
-    { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#0e1116' }] },
-    { featureType: 'administrative', elementType: 'geometry', stylers: [{ color: '#3a3d4a' }] },
+    {elementType: 'geometry', stylers: [{color: '#1d1f27'}]},
+    {elementType: 'labels.text.fill', stylers: [{color: '#8a8fa3'}]},
+    {elementType: 'labels.text.stroke', stylers: [{color: '#1d1f27'}]},
+    {featureType: 'road', elementType: 'geometry', stylers: [{color: '#2c2f3a'}]},
+    {featureType: 'road.highway', elementType: 'geometry', stylers: [{color: '#3a3d4a'}]},
+    {featureType: 'water', elementType: 'geometry', stylers: [{color: '#0e1116'}]},
+    {featureType: 'administrative', elementType: 'geometry', stylers: [{color: '#3a3d4a'}]},
 ]
 
 const MapScreen = () => {
@@ -86,6 +109,22 @@ const MapScreen = () => {
             return !(closure.endDate && closure.endDate < now);
         })
     }, [closures])
+
+    // Closures in der Nähe des aktuellen Standorts
+    const nearbyClosures = useMemo(() => {
+        if (!userRegion) return []
+
+        return visibleClosures.filter((closure) => {
+            const distance = getDistanceFromLatLonInMeters(
+                userRegion.latitude,
+                userRegion.longitude,
+                closure.latitude,
+                closure.longitude
+            )
+
+            return distance <= NEARBY_RADIUS_METERS
+        })
+    }, [visibleClosures, userRegion])
 
     // Custom hooks for clean separation of concerns
     const routeOverlay = useRouteOverlay()
@@ -121,7 +160,7 @@ const MapScreen = () => {
     useEffect(() => {
         navigation.setOptions({
             tabBarStyle: routeOverlay.isVisible
-                ? { display: 'none' }
+                ? {display: 'none'}
                 : {
                     backgroundColor: theme.colors.surface,
                     borderTopColor: theme.colors.border,
@@ -170,6 +209,13 @@ const MapScreen = () => {
         setSelectedClosure(closure)
         // TODO: Optionally open a bottom sheet with closure details
     }, [])
+
+    // Handler to center map on user location
+    const handleCenterOnUser = useCallback(() => {
+        if (userRegion)
+            mapRef.current?.animateToRegion(userRegion, 500)
+
+    }, [userRegion])
 
     // Custom cluster render function
     const renderCluster = useCallback((cluster: any) => {
@@ -332,6 +378,28 @@ const MapScreen = () => {
                 }
             </ClusteredMapView>
 
+            {/* Nearby Closures Badge */}
+            {
+                !routeOverlay.isVisible && nearbyClosures.length > 0 && (
+                    <Pressable style={[styles.nearbyBadge, {top: insets.top + 76}]}>
+                        <View style={styles.nearbyDot}/>
+                        <Text style={styles.nearbyText}>
+                            {nearbyClosures.length} in Nähe
+                        </Text>
+                    </Pressable>
+                )
+            }
+
+            {/* Center on User Location Button */}
+            {
+                !routeOverlay.isVisible && (
+                    <Pressable style={[styles.centerButton, {backgroundColor: theme.colors.surface}]}
+                               onPress={handleCenterOnUser}>
+                        <Crosshair size={22} color='#2563eb' strokeWidth={2}/>
+                    </Pressable>
+                )
+            }
+
             {/* Search Bar (collapsed state) */}
             {
                 !routeOverlay.isVisible && (
@@ -424,6 +492,49 @@ const SearchBar: React.FC<SearchBarProps> = ({topOffset, label, onPress}) => {
 const styles = StyleSheet.create({
     container: {flex: 1},
     map: {flex: 1},
+
+    nearbyBadge: {
+        position: 'absolute',
+        left: 16,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        backgroundColor: '#ffffff',
+        paddingHorizontal: 14,
+        paddingVertical: 10,
+        borderRadius: 20,
+        shadowColor: '#000000',
+        shadowOpacity: 0.08,
+        shadowRadius: 8,
+        shadowOffset: {width: 0, height: 2},
+        elevation: 4,
+    },
+    nearbyDot: {
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+        backgroundColor: '#ef4444',
+    },
+    nearbyText: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: '#374151',
+    },
+    centerButton: {
+        position: 'absolute',
+        right: 20,
+        bottom: 25,
+        width: 48,
+        height: 48,
+        borderRadius: 24,
+        alignItems: 'center',
+        justifyContent: 'center',
+        shadowColor: '#000000',
+        shadowOpacity: 0.12,
+        shadowRadius: 8,
+        shadowOffset: {width: 0, height: 2},
+        elevation: 4,
+    },
     searchBar: {
         position: 'absolute',
         left: 16,
