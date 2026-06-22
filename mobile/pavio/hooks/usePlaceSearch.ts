@@ -3,7 +3,6 @@ import {Keyboard} from 'react-native'
 import type {LatLng} from 'react-native-maps'
 import type MapView from 'react-native-maps'
 import {GooglePlacePrediction, InputField, PlaceSuggestion} from '../shared/types/placesSearch'
-import {DEFAULT_START_LOCATION} from '../shared/constants/mapConstants'
 import useDebounce from './useDebounce'
 import {googlePlacesService} from '../lib/googlePlacesService'
 import {RouteInfo} from "../shared/types/routeInfo";
@@ -62,6 +61,8 @@ const usePlacesSearch = (
 ): UsePlacesSearchReturn => {
 
     const {debounceDelay = 300, routeSearchDelay = 800, mapRef, closures = []} = options
+
+    console.log(`[Route] Closures:`, closures)
 
     // Input states - these are ONLY for search queries, not confirmed values
     const [startValue, setStartValue] = useState('')
@@ -162,6 +163,8 @@ const usePlacesSearch = (
                     routeResult.coordinates,
                     closures
                 )
+
+                console.log('[Route] Affected closures:', affectedClosures)
 
                 const checkedRoute: RouteInfo = {
                     ...routeResult,

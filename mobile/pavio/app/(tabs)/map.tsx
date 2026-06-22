@@ -64,7 +64,7 @@ const MapScreen = () => {
     // Custom hooks for clean separation of concerns
     const routeOverlay = useRouteOverlay()
 
-    const placesSearch = usePlacesSearch({mapRef})
+    const placesSearch = usePlacesSearch({mapRef, closures: visibleClosures})
 
     useEffect(() => {
         return subscribeToClosures(

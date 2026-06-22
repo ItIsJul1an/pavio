@@ -1,6 +1,6 @@
 import {useState, useRef, useCallback, RefObject} from 'react'
 import {Animated, Keyboard} from 'react-native'
-import {ModernDrawerRef} from "../components/ui/drawer/drawer";
+import {DrawerRef} from "../components/ui/drawer/drawer";
 import {ANIMATION_CONFIG, ROUTE_PANEL_HIDDEN_OFFSET} from "../shared/constants/mapConstants";
 
 
@@ -8,7 +8,7 @@ interface UseRouteOverlayReturn {
     isVisible: boolean
     drawerVisible: boolean
     panelTranslateY: Animated.Value
-    drawerRef: RefObject<ModernDrawerRef | null>
+    drawerRef: RefObject<DrawerRef | null>
     openOverlay: () => void
     closeOverlay: () => void
     handleDrawerClose: () => void
@@ -18,7 +18,7 @@ const useRouteOverlay = (): UseRouteOverlayReturn => {
 
     const [isVisible, setIsVisible] = useState(false)
     const [drawerVisible, setDrawerVisible] = useState(false)
-    const drawerRef = useRef<ModernDrawerRef>(null)
+    const drawerRef = useRef<DrawerRef>(null)
     const panelTranslateY = useRef(
         new Animated.Value(-ROUTE_PANEL_HIDDEN_OFFSET)
     ).current
