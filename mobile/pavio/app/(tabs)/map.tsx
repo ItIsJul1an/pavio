@@ -39,10 +39,14 @@ import {ClusterMarker} from "../../components/ui/map/marker/clusterMarker"
 import {useUserLocation} from '../../hooks/useUserLocation'
 import LocationPermissionModal from '../../components/ui/modal/LocationPermissionModal'
 import {subscribeToClosures} from '../../lib/collections/closures'
+import {useTheme} from "../../shared/theme/themeProvider";
+import {AppText} from "../../components/form/appText";
 
 const PROVIDER = Platform.OS === 'android' ? PROVIDER_GOOGLE : PROVIDER_DEFAULT
 
 const MapScreen = () => {
+
+    const theme = useTheme()
 
     const navigation = useNavigation()
     const insets = useSafeAreaInsets()
@@ -195,7 +199,7 @@ const MapScreen = () => {
 
     return (
         <View style={styles.container}>
-            <StatusBar style='dark' translucent backgroundColor='transparent'/>
+            <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} translucent backgroundColor='transparent'/>
 
             {/* Clustered Map */}
             <ClusteredMapView ref={mapRef}
@@ -357,28 +361,37 @@ interface SearchBarProps {
     onPress: () => void
 }
 
-const SearchBar: React.FC<SearchBarProps> = ({topOffset, label, onPress}) => (
-    <Pressable style={[styles.searchBar, {top: topOffset}]} onPress={onPress}>
-        <Search size={22} color='#9ca3af'/>
-        <Text style={styles.searchBarText} numberOfLines={1}>
-            {label ?? 'Ort, Straße oder Route prüfen'}
-        </Text>
-    </Pressable>
-)
+const SearchBar: React.FC<SearchBarProps> = ({topOffset, label, onPress}) => {
+
+    const theme = useTheme()
+
+    return (
+        <Pressable style={[
+            styles.searchBar,
+            {top: topOffset, backgroundColor: theme.colors.surface},
+        ]} onPress={onPress}>
+            <Search size={22} color='#9ca3af'/>
+            <AppText
+                variant="body"
+                color={theme.colors.textSecondary}
+                style={styles.searchBarText}
+                numberOfLines={1}
+            >
+                {label ?? 'Ort, Straße oder Route prüfen'}
+            </AppText>
+        </Pressable>)
+
+}
+
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-    },
-    map: {
-        flex: 1,
-    },
+    container: { flex: 1 },
+    map: { flex: 1 },
     searchBar: {
         position: 'absolute',
         left: 16,
         right: 16,
         height: 52,
-        backgroundColor: '#ffffff',
         borderRadius: 16,
         flexDirection: 'row',
         alignItems: 'center',
@@ -387,17 +400,11 @@ const styles = StyleSheet.create({
         shadowColor: '#000000',
         shadowOpacity: 0.1,
         shadowRadius: 12,
-        shadowOffset: {width: 0, height: 4},
+        shadowOffset: { width: 0, height: 4 },
         elevation: 6,
     },
-    searchBarText: {
-        flex: 1,
-        fontSize: 15,
-        color: '#6b7280',
-    },
-    drawer: {
-        zIndex: 20,
-    },
+    searchBarText: { flex: 1, fontSize: 15 },
+    drawer: { zIndex: 20 },
 })
 
 export default MapScreen

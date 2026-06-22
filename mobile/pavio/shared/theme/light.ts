@@ -1,23 +1,37 @@
 import { palette, spacing, radius, typography } from './tokens'
+import type { Theme } from './types'
 
-export const lightTheme = {
+export const lightTheme: Theme = {
+    mode: 'light',
     colors: {
-        background: '#FFFFFF',
-        surface: '#F8F8F8',
+        background: palette.primary50,
+        surface: '#FFFFFF',
 
-        textPrimary: palette.primary800,
-        textSecondary: palette.primary300,
+        text: palette.primary800,
+        textSecondary: palette.primary400,
+        border: palette.primary200,
 
         primary: palette.primary500,
+        primaryPressed: palette.primary600,
+        onPrimary: '#FFFFFF',
+
         secondary: palette.secondary500,
+        onSecondary: '#FFFFFF',
 
-        border: palette.primary100,
+        tertiaryAction: palette.tertiary500,
+        accentSoftBg: palette.accent100,
+        accentSoftText: palette.accent700,
 
-        success: '#22C55E',
-        error: '#EF4444',
+        success: '#1F9254',
+        successSoftBg: '#E3F3E9',
+        error: '#C8443D',
+        errorSoftBg: '#FBE9E7',
+        onStatus: '#FFFFFF',
     },
-
     spacing,
     radius,
     typography,
-} as const
+    opacity: {
+        disabled: 0.4,
+    },
+}

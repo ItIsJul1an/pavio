@@ -1,23 +1,37 @@
 import { palette, spacing, radius, typography } from './tokens'
 
 export const darkTheme = {
+    mode: 'dark',
     colors: {
-        background: '#0A0A0A',
-        surface: '#161616',
+        background: palette.primary900,
+        surface: palette.primary800,
 
-        textPrimary: '#FFFFFF',
-        textSecondary: '#B5B5B5',
+        text: '#FFFFFF',
+        textSecondary: palette.primary300,
+        border: palette.primary700,
 
         primary: palette.accent500,
+        primaryPressed: palette.accent600,
+        onPrimary: palette.primary900,
+
         secondary: palette.tertiary400,
+        onSecondary: '#FFFFFF',
 
-        border: '#2A2A2A',
+        tertiaryAction: palette.tertiary300,
+        accentSoftBg: palette.accent900,
+        accentSoftText: palette.accent300,
 
-        success: '#22C55E',
-        error: '#EF4444',
+        success: '#4ABE7E',
+        successSoftBg: '#1B3A28',
+        error: '#E8746C',
+        errorSoftBg: '#3A201E',
+        onStatus: palette.primary900,
     },
 
     spacing,
     radius,
     typography,
+    opacity: {
+        disabled: 0.4,
+    },
 } as const

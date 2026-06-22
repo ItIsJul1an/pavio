@@ -1,18 +1,36 @@
 import { lightTheme } from './light'
 
 export type Theme = {
+    mode: 'light' | 'dark'
     colors: {
         background: string
         surface: string
-        textPrimary: string
+
+        text: string
         textSecondary: string
-        primary: string
-        secondary: string
         border: string
+
+        primary: string
+        primaryPressed: string
+        onPrimary: string
+
+        secondary: string
+        onSecondary: string
+
+        tertiaryAction: string
+        accentSoftBg: string
+        accentSoftText: string
+
         success: string
+        successSoftBg: string
         error: string
+        errorSoftBg: string
+        onStatus: string
     }
     spacing: Record<string, number>
     radius: Record<string, number>
     typography: Record<string, any>
+    opacity: {
+        disabled: number
+    }
 }

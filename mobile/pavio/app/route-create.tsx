@@ -161,6 +161,7 @@ export default function CreateRouteScreen() {
                     placeholder="z.B. Arbeitsweg"
                 />
 
+                <Text style={styles.sectionLabel}>Start & Ziel eingeben</Text>
                 <RouteInputPanel
                     variant="embedded"
                     startValue={placesSearch.startValue}
