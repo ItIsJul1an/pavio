@@ -6,6 +6,7 @@ import {
     doc,
     query,
     where,
+    orderBy,
     Timestamp,
     onSnapshot,
 } from 'firebase/firestore'
@@ -42,7 +43,7 @@ const toDate = (value: unknown): Date | undefined => {
         return value.toDate()
     }
 
-    if (typeof value === 'object' && value !== null && 'toDate' in value) {
+    if (typeof value === 'object' && 'toDate' in value) {
         return (value as Timestamp).toDate()
     }
 
@@ -208,4 +209,41 @@ export async function getClosuresByType(type: Closure['type']) {
     return snap.docs
         .map((d) => normalizeClosure(d.id, d.data()))
         .filter((closure): closure is Closure => closure !== null)
+}
+
+// Subscribe to upcoming closures (for timeline)
+
+export function subscribeToUpcomingClosures(
+    onClosuresChange: (closures: Closure[]) => void,
+    onError?: (error: Error) => void,
+) {
+
+    const now = new Date()
+
+    // Get closures that haven't ended yet (endDate >= now) or will start in the future
+    const upcomingQuery = query(
+        colRef,
+        where('endDate', '>=', Timestamp.fromDate(now)),
+        orderBy('endDate', 'asc'),
+    )
+
+    return onSnapshot(
+        upcomingQuery,
+        (snap) => {
+            const closures = snap.docs
+                .map((d) => normalizeClosure(d.id, d.data()))
+                .filter((closure): closure is Closure => closure !== null)
+                // Sort by startDate for timeline display
+                .sort((a, b) => {
+                    const dateA = a.startDate?.getTime() ?? 0
+                    const dateB = b.startDate?.getTime() ?? 0
+                    return dateA - dateB
+                })
+
+            onClosuresChange(closures)
+        },
+        (error) => {
+            onError?.(error)
+        },
+    )
 }

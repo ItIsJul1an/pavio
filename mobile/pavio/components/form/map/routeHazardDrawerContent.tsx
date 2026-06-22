@@ -29,8 +29,8 @@ import {de} from 'date-fns/locale'
 
 interface RouteHazardDrawerContentProps {
     route: RouteInfo
-    onStartAlternativeNavigation: () => void
-    onSaveRoute: () => void
+    onStartAlternativeNavigation?: () => void
+    onSaveRoute?: () => void
 }
 
 // Helper function to calculate remaining time using date-fns
@@ -284,21 +284,32 @@ const RouteHazardDrawerContent = ({
                 </View>
             )}
 
-            {/* Divider */}
-            <View style={styles.divider}/>
+            {
+                (onStartAlternativeNavigation || onSaveRoute) && (
+                    <>
+                        <View style={styles.divider}/>
+                        <View style={styles.actions}>
+                            {
+                                onStartAlternativeNavigation && (
+                                    <Pressable style={styles.primaryButton} onPress={onStartAlternativeNavigation}>
+                                        <Navigation size={18} color='#ffffff'/>
+                                        <Text style={styles.primaryButtonText}>Alternative Navigation starten</Text>
+                                    </Pressable>
+                                )
+                            }
 
-            {/* Actions */}
-            <View style={styles.actions}>
-                <Pressable style={styles.primaryButton} onPress={onStartAlternativeNavigation}>
-                    <Navigation size={18} color='#ffffff'/>
-                    <Text style={styles.primaryButtonText}>Alternative Navigation starten</Text>
-                </Pressable>
-
-                <Pressable style={styles.secondaryButton} onPress={onSaveRoute}>
-                    <Bookmark size={18} color='#111111'/>
-                    <Text style={styles.secondaryButtonText}>Route speichern</Text>
-                </Pressable>
-            </View>
+                            {
+                                onSaveRoute && (
+                                    <Pressable style={styles.secondaryButton} onPress={onSaveRoute}>
+                                        <Bookmark size={18} color='#111111'/>
+                                        <Text style={styles.secondaryButtonText}>Route speichern</Text>
+                                    </Pressable>
+                                )
+                            }
+                        </View>
+                    </>
+                )
+            }
         </ScrollView>
     )
 }
