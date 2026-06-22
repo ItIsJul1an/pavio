@@ -102,4 +102,13 @@ export const typography = {
         fontSize: 13,
         fontWeight: '600' as const,
     },
+
+    heading: {
+        fontSize: 28,
+        fontWeight: '800' as const,
+    },
+    display: {
+        fontSize: 34,
+        fontWeight: '800' as const,
+    },
 }
