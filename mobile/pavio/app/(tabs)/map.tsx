@@ -205,6 +205,7 @@ const MapScreen = () => {
             <ClusteredMapView ref={mapRef}
                               style={styles.map}
                               provider={PROVIDER}
+                              customMapStyle={theme.mode === 'dark' ? darkMapStyle : []}
                               initialRegion={INITIAL_REGION}
                               showsUserLocation
                               showsMyLocationButton
