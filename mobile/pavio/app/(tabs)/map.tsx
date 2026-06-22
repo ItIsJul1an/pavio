@@ -42,6 +42,7 @@ import {subscribeToClosures} from '../../lib/collections/closures'
 import {useTheme} from "../../shared/theme/themeProvider";
 import {AppText} from "../../components/form/appText";
 import {darkMapStyle} from '../../shared/theme/darkMapStyle'
+import {RouteInfo} from "../../shared/types/routeInfo";
 
 // Radius für "in der Nähe" in Metern
 const NEARBY_RADIUS_METERS = 2_000
@@ -453,6 +454,25 @@ const MapScreen = () => {
                     </View>
                 )
             }
+
+            {/* Sperren-Detail-Drawer (beim Antippen eines Sperren-Markers) */}
+            {
+                selectedClosure && !routeOverlay.isVisible && (
+                    <Drawer snapPoints={['45%', '90%']}
+                            initialSnapIndex={0}
+                            visible
+                            onClose={() => setSelectedClosure(null)}
+                            showBackdrop
+                            enableClose>
+                        <AnimatedDrawerContentSwitcher activeKey={selectedClosure?.id ?? 'empty'}>
+                            <RouteHazardDrawerContent
+                                route={{affectedClosures: [selectedClosure]} as unknown as RouteInfo}
+                            />
+                        </AnimatedDrawerContentSwitcher>
+                    </Drawer>
+                )
+            }
+
             {/* Blocking modal when location permission is denied - app requires location to function */}
             <LocationPermissionModal visible={permissionDenied} onRetry={retryPermission}/>
         </View>
