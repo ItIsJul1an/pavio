@@ -83,7 +83,7 @@ export default function Routes() {
             <NotificationBanner {...banner} onConfirm={() => setBanner(b => ({...b, visible: false}))}
                                 onDismiss={() => setBanner(b => ({...b, visible: false}))}/>
 
-            <ScreenHeader title="Meine Routen" onPressAction={handleAddRoute} />
+            <ScreenHeader title="Meine Routen"   onPressAction={handleAddRoute} />
 
             {loading ? (
                 <View style={styles.loadingContainer}>

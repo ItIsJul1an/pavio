@@ -8,7 +8,7 @@ export const darkTheme = {
 
         text: '#FFFFFF',
         textSecondary: palette.primary300,
-        border: palette.primary700,
+        border: palette.accent600,
 
         primary: palette.accent500,
         primaryPressed: palette.accent600,
@@ -26,6 +26,12 @@ export const darkTheme = {
         error: '#E8746C',
         errorSoftBg: '#3A201E',
         onStatus: palette.primary900,
+
+        warning: '#FBBF24',
+        warningSoftBg: '#2A1F0A',
+
+        icon: palette.accent50,
+        iconMuted: palette.primary300,
     },
 
     spacing,

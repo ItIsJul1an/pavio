@@ -407,7 +407,7 @@ const SearchBar: React.FC<SearchBarProps> = ({topOffset, label, onPress}) => {
             styles.searchBar,
             {top: topOffset, backgroundColor: theme.colors.surface},
         ]} onPress={onPress}>
-            <Search size={22} color={theme.colors.textSecondary} />
+            <Search size={22} color={theme.colors.iconMuted} />
             <AppText
                 variant="body"
                 color={theme.colors.textSecondary}

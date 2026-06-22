@@ -71,8 +71,35 @@ export const typography = {
     sizeBase: 15,
     sizeLg: 18,
     sizeXl: 28,
-    weightRegular: '400' as const,
-    weightMedium: '500' as const,
-    weightSemibold: '600' as const,
-    weightBold: '700' as const,
+
+    // font styles
+    title: {
+        fontSize: 18,
+        fontWeight: '700' as const,
+    },
+
+    body: {
+        fontSize: 15,
+        fontWeight: '400' as const,
+    },
+
+    bodyMedium: {
+        fontSize: 15,
+        fontWeight: '500' as const,
+    },
+
+    caption: {
+        fontSize: 12,
+        fontWeight: '400' as const,
+    },
+
+    label: {
+        fontSize: 11,
+        fontWeight: '600' as const,
+    },
+
+    button: {
+        fontSize: 13,
+        fontWeight: '600' as const,
+    },
 }

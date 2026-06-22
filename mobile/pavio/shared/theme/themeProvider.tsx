@@ -17,6 +17,7 @@ export function ThemeProvider({
 }) {
     const scheme = useColorScheme()
 
+
     const theme = useMemo(
         () => (scheme === 'dark' ? darkTheme : lightTheme),
         [scheme]
@@ -31,3 +32,8 @@ export function ThemeProvider({
 
 export const useTheme = () =>
     useContext(ThemeContext)
+
+export function useThemedStyles<T>(factory: (theme: Theme) => T): T {
+    const theme = useTheme()
+    return useMemo(() => factory(theme), [theme])
+}

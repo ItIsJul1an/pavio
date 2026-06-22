@@ -2,6 +2,9 @@ import React from 'react'
 import { View, Text, Pressable, StyleSheet } from 'react-native'
 import { ArrowLeft, Plus } from 'lucide-react-native'
 import type { LucideIcon } from 'lucide-react-native'
+import {useTheme, useThemedStyles} from "../../../shared/theme/themeProvider";
+import {Theme} from "../../../shared/theme/types";
+import {palette} from "../../../shared/theme/tokens";
 
 interface ScreenHeaderProps {
     title: string
@@ -24,15 +27,20 @@ export default function ScreenHeader({
                                          rightContent,
                                          centered = false,
                                      }: ScreenHeaderProps) {
+
+    const theme = useTheme()
+
+    const styles = useThemedStyles(createStyles)
+
     const rightSlot = rightContent ?? (onPressAction && (
         <Pressable style={styles.iconButton} onPress={onPressAction}>
-            <ActionIcon size={22} color="#0D0221" />
+            <ActionIcon size={22} color={theme.colors.icon} />
         </Pressable>
     ))
 
     const backButton = onPressBack && (
         <Pressable style={styles.iconButton} onPress={onPressBack}>
-            <ArrowLeft size={22} color="#0D0221" />
+            <ArrowLeft size={22} color={theme.colors.icon} />
         </Pressable>
     )
 
@@ -41,7 +49,7 @@ export default function ScreenHeader({
             <View style={styles.container}>
                 <View style={styles.centeredRow}>
                     <View style={styles.slot}>{backButton}</View>
-                    <Text style={styles.centeredTitle} numberOfLines={1}>{title}</Text>
+                    <Text style={styles.title} numberOfLines={1}>{title}</Text>
                     <View style={styles.slot}>{rightSlot}</View>
                 </View>
             </View>
@@ -64,19 +72,55 @@ export default function ScreenHeader({
     )
 }
 
-const styles = StyleSheet.create({
-    container: { paddingHorizontal: 24, paddingTop: 8, paddingBottom: 16 },
-    row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    leftGroup: { flexDirection: 'row', alignItems: 'center', gap: 12, flexShrink: 1 },
-    titleGroup: { flexShrink: 1 },
-    title: { fontSize: 28, fontWeight: 'bold', color: '#0D0221' },
-    subtitle: { fontSize: 14, color: '#666', marginTop: 2 },
-    centeredRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    slot: { width: SLOT_SIZE, alignItems: 'flex-start' },
-    centeredTitle: { flex: 1, fontSize: 17, fontWeight: '700', color: '#0D0221', textAlign: 'center' },
-    iconButton: {
-        width: SLOT_SIZE, height: SLOT_SIZE, borderRadius: SLOT_SIZE / 2,
-        alignItems: 'center', justifyContent: 'center',
-        backgroundColor: '#F5F2ED', borderWidth: 1, borderColor: '#E5E1DA',
-    },
-})
+
+const createStyles = (theme: Theme) =>
+    StyleSheet.create({
+        container: {
+            paddingHorizontal: 24,
+            paddingTop: 8,
+            paddingBottom: 16,
+        },
+        row: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+        },
+        leftGroup: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+            flexShrink: 1,
+        },
+        titleGroup: {
+            flexShrink: 1,
+        },
+        centeredRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+        },
+        slot: {
+            width: 44,
+            alignItems: 'flex-start',
+        },
+        title: {
+            color: theme.colors.text,
+            fontSize: theme.typography.sizeXl,
+            fontWeight: theme.typography.weightBold,
+        },
+        subtitle: {
+            color: theme.colors.textSecondary,
+            fontSize: 14,
+            marginTop: 2,
+        },
+        iconButton: {
+            width: 44,
+            height: 44,
+            borderRadius: 22,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: theme.colors.surface,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+        },
+    })

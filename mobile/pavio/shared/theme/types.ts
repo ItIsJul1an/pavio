@@ -26,6 +26,13 @@ export type Theme = {
         error: string
         errorSoftBg: string
         onStatus: string
+
+        // warning
+        warning: string
+        warningSoftBg: string
+
+        icon: string
+        iconMuted: string
     }
     spacing: Record<string, number>
     radius: Record<string, number>

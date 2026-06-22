@@ -27,6 +27,12 @@ export const lightTheme: Theme = {
         error: '#C8443D',
         errorSoftBg: '#FBE9E7',
         onStatus: '#FFFFFF',
+
+        warning: '#F59E0B',
+        warningSoftBg: '#FFF4DB',
+
+        icon: palette.primary500,
+        iconMuted: palette.primary300,
     },
     spacing,
     radius,
