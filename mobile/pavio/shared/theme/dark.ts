@@ -8,7 +8,7 @@ export const darkTheme = {
 
         text: '#FFFFFF',
         textSecondary: palette.primary300,
-        border: palette.accent600,
+        border: palette.accent50,
 
         primary: palette.accent500,
         primaryPressed: palette.accent600,

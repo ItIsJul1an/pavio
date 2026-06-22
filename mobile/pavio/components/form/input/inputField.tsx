@@ -1,5 +1,7 @@
 import React from 'react'
 import { View, Text, TextInput, StyleSheet } from 'react-native'
+import {useTheme, useThemedStyles} from '../../../shared/theme/themeProvider'
+import {Theme} from "../../../shared/theme/types";
 
 interface FormInputProps {
     label: string
@@ -9,6 +11,9 @@ interface FormInputProps {
 }
 
 export default function FormInput({ label, value, onChangeText, placeholder }: FormInputProps) {
+    const theme = useTheme()
+    const styles = useThemedStyles(createStyles)
+
     return (
         <View style={styles.container}>
             <Text style={styles.label}>{label}</Text>
@@ -17,19 +22,27 @@ export default function FormInput({ label, value, onChangeText, placeholder }: F
                 value={value}
                 onChangeText={onChangeText}
                 placeholder={placeholder}
-                placeholderTextColor="#9ca3af"
+                placeholderTextColor={theme.colors.iconMuted}
             />
         </View>
     )
 }
 
-const styles = StyleSheet.create({
-    container: { gap: 8 },
-    label: { fontSize: 14, fontWeight: '600', color: '#0D0221' },
-    input: {
-        backgroundColor: '#ffffff', borderRadius: 14,
-        paddingHorizontal: 16, paddingVertical: 14,
-        fontSize: 15, color: '#0D0221',
-        borderWidth: 1, borderColor: '#E5E1DA',
-    },
-})
+const createStyles = (theme: Theme) =>
+    StyleSheet.create({
+        container: { gap: 8 },
+        label: {
+            ...theme.typography.label,
+            color: theme.colors.text,
+        },
+        input: {
+            backgroundColor: theme.colors.surface,
+            borderRadius: theme.radius.md,
+            paddingHorizontal: theme.spacing.lg,
+            paddingVertical: theme.spacing.md,
+            ...theme.typography.body,
+            color: theme.colors.text,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+        },
+    })

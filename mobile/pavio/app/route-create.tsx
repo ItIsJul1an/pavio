@@ -16,6 +16,9 @@ import {auth} from "../lib/firebase";
 import {computeBoundingBox, computeGeohashPrefix} from "../shared/utils/routeGeo";
 import RoutePreviewMap from "../components/form/map/route/routePreviewMap";
 import {PlaceSuggestion} from "../shared/types/placesSearch";
+import ScreenWrapper from "../components/ui/layout/screenWrapper";
+import {useTheme, useThemedStyles} from '../shared/theme/themeProvider'
+import {Theme} from "../shared/theme/types";
 
 export default function CreateRouteScreen() {
     const router = useRouter()
@@ -34,6 +37,10 @@ export default function CreateRouteScreen() {
     const isEditMode = !!routeId
 
     const [isLoadingExisting, setIsLoadingExisting] = useState(isEditMode)
+
+    // theme
+    const theme = useTheme()
+    const styles = useThemedStyles(createStyles)
 
     useEffect(() => {
         if (!isEditMode || !routeId) return
@@ -136,17 +143,19 @@ export default function CreateRouteScreen() {
 
     if (isLoadingExisting) {
         return (
-            <ScreenContainer>
+            <ScreenWrapper>
                 <ScreenHeader title="Route bearbeiten" centered onPressBack={() => router.back()} />
                 <View style={styles.loadingContainer}>
                     <ActivityIndicator size="large" color="#0D0221" />
                 </View>
-            </ScreenContainer>
+            </ScreenWrapper>
         )
     }
 
     return (
-        <ScreenContainer>
+
+
+        <ScreenWrapper>
             <ScreenHeader
                 title={isEditMode ? 'Route bearbeiten' : 'Route anlegen'}
                 centered
@@ -213,17 +222,31 @@ export default function CreateRouteScreen() {
                     disabled={!canSave}
                 />
             </View>
-        </ScreenContainer>
+        </ScreenWrapper>
     )
 }
 
-const styles = StyleSheet.create({
-    content: { paddingHorizontal: 24, paddingBottom: 24, gap: 20 },
-    sectionLabel: { fontSize: 14, fontWeight: '600', color: '#0D0221', marginBottom: 8 },
-    helperText: { fontSize: 12, color: '#999', marginTop: 8, lineHeight: 18 },
-    footer: {
-        paddingHorizontal: 24, paddingTop: 12, paddingBottom: 12,
-        backgroundColor: '#ffffff', borderTopWidth: 1, borderTopColor: '#F0EDE6',
-    },
-    loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-})
+const createStyles = (theme: Theme) =>
+    StyleSheet.create({
+        content: { paddingHorizontal: 24, paddingBottom: 24, gap: 20 },
+        sectionLabel: {
+            ...theme.typography.bodyMedium,
+            color: theme.colors.text,
+            marginBottom: 8,
+        },
+        helperText: {
+            ...theme.typography.caption,
+            color: theme.colors.textSecondary,
+            marginTop: 8,
+            lineHeight: 18,
+        },
+        footer: {
+            paddingHorizontal: 24,
+            paddingTop: 12,
+            paddingBottom: 12,
+            backgroundColor: theme.colors.surface,
+            borderTopWidth: 1,
+            borderTopColor: theme.colors.border,
+        },
+        loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    })
