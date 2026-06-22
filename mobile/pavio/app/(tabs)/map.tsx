@@ -44,6 +44,41 @@ import {AppText} from "../../components/form/appText";
 
 const PROVIDER = Platform.OS === 'android' ? PROVIDER_GOOGLE : PROVIDER_DEFAULT
 
+const MINIMAL_MAP_STYLE = [
+    {
+        featureType: 'poi',
+        elementType: 'labels',
+        stylers: [{visibility: 'off'}],
+    },
+    {
+        featureType: 'poi.business',
+        stylers: [{visibility: 'off'}],
+    },
+    {
+        featureType: 'poi.park',
+        elementType: 'labels',
+        stylers: [{visibility: 'off'}],
+    },
+    {
+        featureType: 'transit',
+        elementType: 'labels.icon',
+        stylers: [{visibility: 'off'}],
+    },
+    {
+        featureType: 'road',
+        elementType: 'labels.icon',
+        stylers: [{visibility: 'off'}],
+    },
+    {
+        featureType: 'administrative.land_parcel',
+        stylers: [{visibility: 'off'}],
+    },
+    {
+        featureType: 'administrative.neighborhood',
+        stylers: [{visibility: 'off'}],
+    },
+]
+
 const MapScreen = () => {
 
     const theme = useTheme()
@@ -207,7 +242,17 @@ const MapScreen = () => {
                               provider={PROVIDER}
                               initialRegion={INITIAL_REGION}
                               showsUserLocation
-                              showsMyLocationButton
+                              showsMyLocationButton={false}
+                              showsCompass={false}
+                              showsScale={false}
+                              showsBuildings={false}
+                              showsTraffic={false}
+                              showsIndoors={false}
+                              showsIndoorLevelPicker={false}
+                              showsPointsOfInterest={false}
+                              toolbarEnabled={false}
+                              loadingEnabled={false}
+                              customMapStyle={MINIMAL_MAP_STYLE}
                 // Clustering-Optionen
                               clusterColor="#0D0221"
                               clusterTextColor="#ffffff"
@@ -385,8 +430,8 @@ const SearchBar: React.FC<SearchBarProps> = ({topOffset, label, onPress}) => {
 
 
 const styles = StyleSheet.create({
-    container: { flex: 1 },
-    map: { flex: 1 },
+    container: {flex: 1},
+    map: {flex: 1},
     searchBar: {
         position: 'absolute',
         left: 16,
@@ -400,11 +445,11 @@ const styles = StyleSheet.create({
         shadowColor: '#000000',
         shadowOpacity: 0.1,
         shadowRadius: 12,
-        shadowOffset: { width: 0, height: 4 },
+        shadowOffset: {width: 0, height: 4},
         elevation: 6,
     },
-    searchBarText: { flex: 1, fontSize: 15 },
-    drawer: { zIndex: 20 },
+    searchBarText: {flex: 1, fontSize: 15},
+    drawer: {zIndex: 20},
 })
 
 export default MapScreen
