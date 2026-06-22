@@ -5,6 +5,7 @@ import type { LucideIcon } from 'lucide-react-native'
 import {useTheme, useThemedStyles} from "../../../shared/theme/themeProvider";
 import {Theme} from "../../../shared/theme/types";
 import {palette} from "../../../shared/theme/tokens";
+import {AppText} from "../../form/appText";
 
 interface ScreenHeaderProps {
     title: string
@@ -49,7 +50,7 @@ export default function ScreenHeader({
             <View style={styles.container}>
                 <View style={styles.centeredRow}>
                     <View style={styles.slot}>{backButton}</View>
-                    <Text style={styles.title} numberOfLines={1}>{title}</Text>
+                    <AppText variant="title" style={styles.title} numberOfLines={1}>{title}</AppText>
                     <View style={styles.slot}>{rightSlot}</View>
                 </View>
             </View>
@@ -62,8 +63,8 @@ export default function ScreenHeader({
                 <View style={styles.leftGroup}>
                     {backButton}
                     <View style={styles.titleGroup}>
-                        <Text style={styles.title} numberOfLines={1}>{title}</Text>
-                        {subtitle && <Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text>}
+                        <AppText style={styles.title} variant="title" numberOfLines={1}>{title}</AppText>
+                        {subtitle && <AppText variant="heading" style={styles.subtitle} numberOfLines={1}>{subtitle}</AppText>}
                     </View>
                 </View>
                 {rightSlot}

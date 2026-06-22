@@ -75,7 +75,7 @@ export const typography = {
     // font styles
     title: {
         fontSize: 18,
-        fontWeight: '700' as const,
+        fontFamily: 'Momo-Regular',
     },
 
     body: {
@@ -105,7 +105,7 @@ export const typography = {
 
     heading: {
         fontSize: 28,
-        fontWeight: '800' as const,
+        fontFamily: 'Momo-Regular',
     },
     display: {
         fontSize: 34,

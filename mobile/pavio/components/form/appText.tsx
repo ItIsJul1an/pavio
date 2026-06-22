@@ -1,22 +1,19 @@
-// components/AppText.tsx
-import {Text, TextProps, StyleSheet} from 'react-native'
-import {useTheme} from '../../shared/theme/themeProvider'
-import {TextVariant, textVariants} from "../../shared/theme/textVariants";
-
+import { Text, TextProps } from 'react-native'
+import { useTheme } from '../../shared/theme/themeProvider'
 
 interface AppTextProps extends TextProps {
-    variant?: TextVariant
+    variant?: string
     color?: string
 }
 
-export function AppText({variant = 'body', color, style, children, ...rest}: AppTextProps) {
+export function AppText({ variant = 'body', color, style, children, ...rest }: AppTextProps) {
     const theme = useTheme()
 
     return (
         <Text
             style={[
-                textVariants[variant],
-                {color: color ?? theme.colors.text},
+                theme.typography[variant as keyof typeof theme.typography],
+                { color: color ?? theme.colors.text },
                 style,
             ]}
             {...rest}

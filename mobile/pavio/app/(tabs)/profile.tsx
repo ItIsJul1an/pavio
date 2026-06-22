@@ -37,7 +37,7 @@ export default function Profile() {
     return (
         <ScreenWrapper>
 
-            <ScreenHeader title="Profil"  />
+            <ScreenHeader title="Profil"/>
 
             <NotificationBanner  {...banner}
                                  onConfirm={() => setBanner(b => ({...b, visible: false}))}
@@ -59,16 +59,15 @@ export default function Profile() {
                 </Pressable>
 
 
-
                 <AppText
                     variant="label"
                     color={theme.colors.textSecondary}
-                    style={{ letterSpacing: 1, marginBottom: theme.spacing.sm, marginLeft: theme.spacing.xs }}
+                    style={{letterSpacing: 1, marginBottom: theme.spacing.sm, marginLeft: theme.spacing.xs}}
                 >
                     AKTIONEN
                 </AppText>
 
-                <SettingsActionRow icon={LogOut} label="Abmelden" onPress={handleLogout} />
+                <SettingsActionRow icon={LogOut} label="Abmelden" onPress={handleLogout}/>
                 <SettingsActionRow
                     icon={Trash2}
                     label="Account löschen"
@@ -89,9 +88,7 @@ const createStyles = (theme: Theme) =>
         content: {
             paddingHorizontal: theme.spacing.xl,
         },
-        margin: {
-            marginBottom: theme.spacing.lg,
-        },
+        margin: {marginBottom: theme.spacing.xxl},
         actionRow: {
             paddingVertical: theme.spacing.md,
             paddingHorizontal: theme.spacing.lg,
@@ -104,4 +101,4 @@ const createStyles = (theme: Theme) =>
         actionRowPressed: {
             opacity: theme.opacity.disabled,
         },
-});
+    });
