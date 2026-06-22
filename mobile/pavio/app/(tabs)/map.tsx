@@ -41,42 +41,29 @@ import LocationPermissionModal from '../../components/ui/modal/LocationPermissio
 import {subscribeToClosures} from '../../lib/collections/closures'
 import {useTheme} from "../../shared/theme/themeProvider";
 import {AppText} from "../../components/form/appText";
+import { darkMapStyle } from '../../shared/theme/darkMapStyle'
 
 const PROVIDER = Platform.OS === 'android' ? PROVIDER_GOOGLE : PROVIDER_DEFAULT
 
-const MINIMAL_MAP_STYLE = [
-    {
-        featureType: 'poi',
-        elementType: 'labels',
-        stylers: [{visibility: 'off'}],
-    },
-    {
-        featureType: 'poi.business',
-        stylers: [{visibility: 'off'}],
-    },
-    {
-        featureType: 'poi.park',
-        elementType: 'labels',
-        stylers: [{visibility: 'off'}],
-    },
-    {
-        featureType: 'transit',
-        elementType: 'labels.icon',
-        stylers: [{visibility: 'off'}],
-    },
-    {
-        featureType: 'road',
-        elementType: 'labels.icon',
-        stylers: [{visibility: 'off'}],
-    },
-    {
-        featureType: 'administrative.land_parcel',
-        stylers: [{visibility: 'off'}],
-    },
-    {
-        featureType: 'administrative.neighborhood',
-        stylers: [{visibility: 'off'}],
-    },
+const MINIMAL_MAP_STYLE_LIGHT = [
+    { featureType: 'poi', elementType: 'labels', stylers: [{ visibility: 'off' }] },
+    { featureType: 'poi.business', stylers: [{ visibility: 'off' }] },
+    { featureType: 'poi.park', elementType: 'labels', stylers: [{ visibility: 'off' }] },
+    { featureType: 'transit', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
+    { featureType: 'road', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
+    { featureType: 'administrative.land_parcel', stylers: [{ visibility: 'off' }] },
+    { featureType: 'administrative.neighborhood', stylers: [{ visibility: 'off' }] },
+]
+
+const MINIMAL_MAP_STYLE_DARK = [
+    ...MINIMAL_MAP_STYLE_LIGHT,
+    { elementType: 'geometry', stylers: [{ color: '#1d1f27' }] },
+    { elementType: 'labels.text.fill', stylers: [{ color: '#8a8fa3' }] },
+    { elementType: 'labels.text.stroke', stylers: [{ color: '#1d1f27' }] },
+    { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#2c2f3a' }] },
+    { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#3a3d4a' }] },
+    { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#0e1116' }] },
+    { featureType: 'administrative', elementType: 'geometry', stylers: [{ color: '#3a3d4a' }] },
 ]
 
 const MapScreen = () => {
@@ -240,7 +227,7 @@ const MapScreen = () => {
             <ClusteredMapView ref={mapRef}
                               style={styles.map}
                               provider={PROVIDER}
-                              customMapStyle={theme.mode === 'dark' ? darkMapStyle : []}
+                              customMapStyle={theme.mode === 'dark' ? MINIMAL_MAP_STYLE_DARK : MINIMAL_MAP_STYLE_LIGHT}
                               initialRegion={INITIAL_REGION}
                               showsUserLocation
                               showsMyLocationButton={false}
@@ -253,7 +240,6 @@ const MapScreen = () => {
                               showsPointsOfInterest={false}
                               toolbarEnabled={false}
                               loadingEnabled={false}
-                              customMapStyle={MINIMAL_MAP_STYLE}
                 // Clustering-Optionen
                               clusterColor="#0D0221"
                               clusterTextColor="#ffffff"
@@ -416,7 +402,7 @@ const SearchBar: React.FC<SearchBarProps> = ({topOffset, label, onPress}) => {
             styles.searchBar,
             {top: topOffset, backgroundColor: theme.colors.surface},
         ]} onPress={onPress}>
-            <Search size={22} color='#9ca3af'/>
+            <Search size={22} color={theme.colors.textSecondary} />
             <AppText
                 variant="body"
                 color={theme.colors.textSecondary}
