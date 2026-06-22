@@ -1,13 +1,31 @@
-import React from 'react'
-import {View, Text, Pressable, StyleSheet, Alert, Share} from 'react-native'
-import {Bookmark, CalendarDays, Construction, MapPin, Navigation, Share2} from 'lucide-react-native'
+import React, {useState} from 'react'
+import {View, Text, Pressable, StyleSheet, Alert, Share, ScrollView, Image, Dimensions} from 'react-native'
+import {
+    Bookmark,
+    CalendarDays,
+    Car,
+    ChevronLeft,
+    ChevronRight,
+    Construction,
+    Footprints,
+    Bike,
+    MapPin,
+    Navigation,
+    Route,
+    Share2,
+    ShieldCheck,
+    AlertTriangle,
+    Info,
+} from 'lucide-react-native'
 import type {RouteInfo} from '../../../shared/types/routeInfo'
-import type {ClosureType, Closure} from '../../../shared/types/closure'
+import type {ClosureType, Closure, TransportMode} from '../../../shared/types/closure'
 import {
     buildRouteHazardShareMessage,
     buildRouteHazardShareTitle,
     getRouteHazardShareUrl
-} from '../../../shared/utils/routeHazardShare';
+} from '../../../shared/utils/routeHazardShare'
+import {formatDistanceToNow, isFuture} from 'date-fns'
+import {de} from 'date-fns/locale'
 
 interface RouteHazardDrawerContentProps {
     route: RouteInfo
@@ -15,34 +33,85 @@ interface RouteHazardDrawerContentProps {
     onSaveRoute: () => void
 }
 
+// Helper function to calculate remaining time using date-fns
+const calculateRemainingLabel = (endDate?: Date): string | null => {
+    if (!endDate) return null
+
+    const end = new Date(endDate)
+    if (!isFuture(end)) return null
+
+    return `Noch ${formatDistanceToNow(end, {locale: de})}`
+}
+
 const TYPE_LABELS: Record<ClosureType, string> = {
     construction: 'Baustelle',
+    maintenance: 'Wartung',
+    alternating_traffic: 'Wechselverkehr',
+    road_closure: 'Straßensperre',
+    traffic_lights: 'Ampelregelung',
+    congestion: 'Stau',
     event: 'Veranstaltung',
     market: 'Markt',
+    procession: 'Umzug',
+    hazard: 'Gefahr',
     other: 'Hinweis',
 }
 
-const STATUS_LABELS = {
-    blocked: 'Gesperrt',
-    limited: 'Erschwert',
-    free: 'Frei',
+const TYPE_COLORS: Record<ClosureType, { bg: string; text: string }> = {
+    construction: {bg: '#fef3c7', text: '#b45309'},
+    maintenance: {bg: '#fef3c7', text: '#b45309'},
+    alternating_traffic: {bg: '#fef3c7', text: '#b45309'},
+    road_closure: {bg: '#fee2e2', text: '#dc2626'},
+    traffic_lights: {bg: '#fef3c7', text: '#b45309'},
+    congestion: {bg: '#fee2e2', text: '#dc2626'},
+    event: {bg: '#ede9fe', text: '#7c3aed'},
+    market: {bg: '#ede9fe', text: '#7c3aed'},
+    procession: {bg: '#ede9fe', text: '#7c3aed'},
+    hazard: {bg: '#fee2e2', text: '#dc2626'},
+    other: {bg: '#f3f4f6', text: '#6b7280'},
 }
 
-const getPrimaryClosure = (route: RouteInfo): Closure | null => {
-    return route.affectedClosures?.[0] ?? null
+const GEOMETRY_LABELS: Record<string, string> = {
+    point: 'Punkt',
+    line: 'Straßenstück',
+    polygon: 'Fläche',
 }
+
+const {width: SCREEN_WIDTH} = Dimensions.get('window')
+const PHOTO_WIDTH = SCREEN_WIDTH - 44 - 16 // container padding - gap
 
 const RouteHazardDrawerContent = ({
                                       route,
                                       onStartAlternativeNavigation,
                                       onSaveRoute,
                                   }: RouteHazardDrawerContentProps) => {
-    const closure = getPrimaryClosure(route)
 
-    if (!closure) return null
+    const affectedClosures = route.affectedClosures ?? []
+    const [currentIndex, setCurrentIndex] = useState(0)
+    console.log('RouteHazardDrawerContent', route.affectedClosures?.length)
+    console.log('RouteHazardDrawerContent', route.affectedClosures)
+    if (affectedClosures.length === 0) return null
 
-    const affectedClosuresCount = route.affectedClosures?.length ?? 0
-    const hasMultipleClosures = affectedClosuresCount > 1
+    const closure = affectedClosures[currentIndex]
+    const hasMultipleClosures = affectedClosures.length > 1
+    const typeColors = TYPE_COLORS[closure.type] ?? TYPE_COLORS.other
+
+    // Calculate remaining time dynamically
+    const remainingLabel = calculateRemainingLabel(closure.endDate)
+
+    // Check if this is a "rich" closure from the municipality dashboard
+    const isMunicipalityClosure = closure.source === 'Gemeinde-Dashboard'
+    const hasPhotos = (closure.photoUrls?.length ?? 0) > 0
+    const hasAlternativeRoute = closure.alternativeRoute && closure.alternativeRoute.coordinates.length > 0
+    const hasImpacts = (closure.impacts?.length ?? 0) > 0
+
+    const handlePrevious = () => {
+        setCurrentIndex((prev) => (prev > 0 ? prev - 1 : affectedClosures.length - 1))
+    }
+
+    const handleNext = () => {
+        setCurrentIndex((prev) => (prev < affectedClosures.length - 1 ? prev + 1 : 0))
+    }
 
     const handleShareClosure = async () => {
         try {
@@ -51,7 +120,7 @@ const RouteHazardDrawerContent = ({
                 message: buildRouteHazardShareMessage({
                     route,
                     closure,
-                    affectedClosuresCount,
+                    affectedClosuresCount: affectedClosures.length,
                 }),
                 url: getRouteHazardShareUrl(),
             })
@@ -64,9 +133,52 @@ const RouteHazardDrawerContent = ({
     }
 
     return (
-        <View style={styles.container}>
+        <ScrollView style={styles.scrollContainer}
+                    contentContainerStyle={styles.container}
+                    showsVerticalScrollIndicator={false}>
+
+            {/* Multiple Closures Navigation */}
+            {hasMultipleClosures && (
+                <View style={styles.paginationContainer}>
+                    <Pressable style={styles.paginationButton}
+                               hitSlop={8}
+                               onPress={handlePrevious}
+                               accessibilityLabel='Vorherige Sperre'>
+                        <ChevronLeft size={20} color='#374151'/>
+                    </Pressable>
+
+                    <View style={styles.paginationInfo}>
+                        <AlertTriangle size={14} color='#b45309'/>
+                        <Text style={styles.paginationText}>
+                            Sperre {currentIndex + 1} von {affectedClosures.length}
+                        </Text>
+                    </View>
+
+                    <Pressable style={styles.paginationButton}
+                               hitSlop={8}
+                               onPress={handleNext}
+                               accessibilityLabel='Nächste Sperre'>
+                        <ChevronRight size={20} color='#374151'/>
+                    </Pressable>
+                </View>
+            )}
+
+            {/* Header Row */}
             <View style={styles.headerRow}>
-                <Text style={styles.typeBadge}>{TYPE_LABELS[closure.type]}</Text>
+                <View style={styles.badgesRow}>
+                    <View style={[styles.typeBadge, {backgroundColor: typeColors.bg}]}>
+                        <Text style={[styles.typeBadgeText, {color: typeColors.text}]}>
+                            {TYPE_LABELS[closure.type] ?? 'Hinweis'}
+                        </Text>
+                    </View>
+
+                    <View style={styles.verifiedBadge}>
+                        <ShieldCheck size={12} color='#059669'/>
+                        <Text style={styles.verifiedBadgeText}>
+                            {isMunicipalityClosure ? 'Gemeinde-Sperre' : 'ASFINAG'}
+                        </Text>
+                    </View>
+                </View>
 
                 <Pressable style={styles.shareButton}
                            hitSlop={10}
@@ -77,94 +189,105 @@ const RouteHazardDrawerContent = ({
                 </Pressable>
             </View>
 
+            {/* Title */}
             <Text style={styles.title}>{closure.title}</Text>
 
+            {/* Meta Information */}
             <View style={styles.metaRow}>
-                {
-                    closure.dateRange && (
-                        <View style={styles.metaChip}>
-                            <CalendarDays size={14} color='#6b7280'/>
-                            <Text style={styles.metaChipText}>{closure.dateRange}</Text>
-                        </View>
-                    )
-                }
+                {closure.dateRange && (
+                    <View style={styles.metaChip}>
+                        <CalendarDays size={14} color='#6b7280'/>
+                        <Text style={styles.metaChipText}>{closure.dateRange}</Text>
+                    </View>
+                )}
 
-                {
-                    closure.remainingLabel && (
-                        <View style={styles.remainingChip}>
-                            <Text style={styles.remainingChipText}>{closure.remainingLabel}</Text>
-                        </View>
-                    )
-                }
-            </View>
+                {remainingLabel && (
+                    <View style={styles.remainingChip}>
+                        <Text style={styles.remainingChipText}>{remainingLabel}</Text>
+                    </View>
+                )}
 
-            <Text style={styles.description}>{closure.description}</Text>
-
-            {
-                closure.source && (
-                    <Text style={styles.source}>Quelle: {closure.source}</Text>
-                )
-            }
-
-            {
-                hasMultipleClosures && (
-                    <View style={styles.multipleNotice}>
-                        <MapPin size={16} color='#b45309'/>
-                        <Text style={styles.multipleNoticeText}>
-                            Zusätzlich gibt es weitere Hindernisse auf deiner Route.
+                {closure.geometryType && (
+                    <View style={styles.metaChip}>
+                        <MapPin size={14} color='#6b7280'/>
+                        <Text style={styles.metaChipText}>
+                            {GEOMETRY_LABELS[closure.geometryType] ?? closure.geometryType}
                         </Text>
                     </View>
-                )
-            }
+                )}
+            </View>
 
-            {
-                closure.impacts && closure.impacts.length > 0 && (
-                    <View style={styles.impactsSection}>
-                        <Text style={styles.sectionLabel}>BETROFFENE VERKEHRSMITTEL</Text>
+            {/* Description */}
+            {closure.description ? (
+                <Text style={styles.description}>{closure.description}</Text>
+            ) : (
+                <Text style={styles.noDescription}>Keine Beschreibung verfügbar.</Text>
+            )}
 
-                        <View style={styles.impactGrid}>
-                            {
-                                closure.impacts.map((impact) => (
-                                    <View
-                                        key={`${impact.label}-${impact.status}`}
-                                        style={[
-                                            styles.impactCard,
-                                            impact.status === 'blocked' && styles.impactBlocked,
-                                            impact.status === 'limited' && styles.impactLimited,
-                                            impact.status === 'free' && styles.impactFree,
-                                        ]}
-                                    >
-                                        <Construction
-                                            size={18}
-                                            color={
-                                                impact.status === 'blocked'
-                                                    ? '#dc2626'
-                                                    : impact.status === 'limited'
-                                                        ? '#b45309'
-                                                        : '#374151'
-                                            }
-                                        />
-                                        <Text style={styles.impactLabel}>{impact.label}</Text>
-                                        <Text
-                                            style={[
-                                                styles.impactStatus,
-                                                impact.status === 'blocked' && styles.impactStatusBlocked,
-                                                impact.status === 'limited' && styles.impactStatusLimited,
-                                                impact.status === 'free' && styles.impactStatusFree,
-                                            ]}
-                                        >
-                                            {STATUS_LABELS[impact.status]}
-                                        </Text>
-                                    </View>
-                                ))
-                            }
-                        </View>
+            {/* Source */}
+            {closure.source && (
+                <Text style={styles.source}>Quelle: {closure.source}</Text>
+            )}
+
+            {/* Photos Section (Municipality only) */}
+            {hasPhotos && (
+                <View style={styles.photosSection}>
+                    <Text style={styles.sectionLabel}>FOTOS</Text>
+                    <ScrollView horizontal
+                                showsHorizontalScrollIndicator={false}
+                                contentContainerStyle={styles.photosContainer}>
+                        {closure.photoUrls!.map((photoUrl, index) => (
+                            <Image key={`photo-${index}`}
+                                   source={{uri: photoUrl}}
+                                   style={styles.photo}
+                                   resizeMode='cover'/>
+                        ))}
+                    </ScrollView>
+                </View>
+            )}
+
+            {/* Alternative Route Section (Municipality only) */}
+            {hasAlternativeRoute && (
+                <View style={styles.alternativeRouteSection}>
+                    <View style={styles.alternativeRouteHeader}>
+                        <Route size={16} color='#059669'/>
+                        <Text style={styles.alternativeRouteTitle}>Empfohlene Umfahrung</Text>
+                        {closure.alternativeRoute!.verifiedByMunicipality && (
+                            <View style={styles.verifiedSmallBadge}>
+                                <ShieldCheck size={10} color='#059669'/>
+                            </View>
+                        )}
                     </View>
-                )
-            }
 
+                    {closure.alternativeRoute!.description && (
+                        <Text style={styles.alternativeRouteDescription}>
+                            {closure.alternativeRoute!.description}
+                        </Text>
+                    )}
+
+                    <View style={styles.alternativeRouteInfo}>
+                        <MapPin size={14} color='#6b7280'/>
+                        <Text style={styles.alternativeRouteInfoText}>
+                            {closure.alternativeRoute!.coordinates.length} Wegpunkte
+                        </Text>
+                    </View>
+                </View>
+            )}
+
+            {/* Additional Info for minimal closures (e.g., ASFINAG) */}
+            {!isMunicipalityClosure && !hasImpacts && !hasAlternativeRoute && (
+                <View style={styles.minimalInfoNotice}>
+                    <Info size={16} color='#6b7280'/>
+                    <Text style={styles.minimalInfoText}>
+                        Diese Meldung enthält nur Basisinformationen.
+                    </Text>
+                </View>
+            )}
+
+            {/* Divider */}
             <View style={styles.divider}/>
 
+            {/* Actions */}
             <View style={styles.actions}>
                 <Pressable style={styles.primaryButton} onPress={onStartAlternativeNavigation}>
                     <Navigation size={18} color='#ffffff'/>
@@ -176,15 +299,47 @@ const RouteHazardDrawerContent = ({
                     <Text style={styles.secondaryButtonText}>Route speichern</Text>
                 </Pressable>
             </View>
-        </View>
+        </ScrollView>
     )
 }
 
 const styles = StyleSheet.create({
+    scrollContainer: {
+        flex: 1,
+    },
     container: {
         paddingHorizontal: 22,
         paddingTop: 4,
         paddingBottom: 28,
+    },
+    paginationContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: '#fffbeb',
+        borderRadius: 12,
+        padding: 10,
+        marginBottom: 16,
+    },
+    paginationButton: {
+        width: 36,
+        height: 36,
+        borderRadius: 10,
+        backgroundColor: '#ffffff',
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 1,
+        borderColor: '#e5e7eb',
+    },
+    paginationInfo: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    paginationText: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#92400e',
     },
     headerRow: {
         flexDirection: 'row',
@@ -192,15 +347,34 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         marginBottom: 10,
     },
+    badgesRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        flexWrap: 'wrap',
+    },
     typeBadge: {
-        alignSelf: 'flex-start',
-        backgroundColor: '#fee2e2',
-        color: '#dc2626',
-        fontSize: 12,
-        fontWeight: '800',
         paddingHorizontal: 10,
         paddingVertical: 5,
         borderRadius: 10,
+    },
+    typeBadgeText: {
+        fontSize: 12,
+        fontWeight: '800',
+    },
+    verifiedBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        backgroundColor: '#d1fae5',
+        paddingHorizontal: 8,
+        paddingVertical: 5,
+        borderRadius: 10,
+    },
+    verifiedBadgeText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#059669',
     },
     shareButton: {
         width: 36,
@@ -211,7 +385,7 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     title: {
-        fontSize: 25,
+        fontSize: 24,
         fontWeight: '900',
         color: '#111111',
         lineHeight: 30,
@@ -220,7 +394,7 @@ const styles = StyleSheet.create({
         marginTop: 14,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 10,
+        gap: 8,
         flexWrap: 'wrap',
     },
     metaChip: {
@@ -252,37 +426,41 @@ const styles = StyleSheet.create({
         fontSize: 14,
         lineHeight: 22,
         color: '#4b5563',
-        marginTop: 20,
+        marginTop: 18,
+    },
+    noDescription: {
+        fontSize: 14,
+        lineHeight: 22,
+        color: '#9ca3af',
+        fontStyle: 'italic',
+        marginTop: 18,
     },
     source: {
         fontSize: 12,
         color: '#9ca3af',
         marginTop: 8,
     },
-    multipleNotice: {
-        marginTop: 16,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-        backgroundColor: '#fffbeb',
-        borderRadius: 14,
-        padding: 12,
-    },
-    multipleNoticeText: {
-        flex: 1,
-        fontSize: 13,
-        color: '#92400e',
-        fontWeight: '600',
-    },
-    impactsSection: {
-        marginTop: 24,
+    photosSection: {
+        marginTop: 20,
     },
     sectionLabel: {
-        fontSize: 12,
+        fontSize: 11,
         fontWeight: '800',
         color: '#9ca3af',
         letterSpacing: 1,
-        marginBottom: 14,
+        marginBottom: 12,
+    },
+    photosContainer: {
+        gap: 10,
+    },
+    photo: {
+        width: PHOTO_WIDTH * 0.7,
+        height: 140,
+        borderRadius: 12,
+        backgroundColor: '#f3f4f6',
+    },
+    impactsSection: {
+        marginTop: 20,
     },
     impactGrid: {
         flexDirection: 'row',
@@ -329,10 +507,69 @@ const styles = StyleSheet.create({
     impactStatusFree: {
         color: '#374151',
     },
+    alternativeRouteSection: {
+        marginTop: 20,
+        backgroundColor: '#ecfdf5',
+        borderRadius: 14,
+        padding: 14,
+        borderWidth: 1,
+        borderColor: '#d1fae5',
+    },
+    alternativeRouteHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    alternativeRouteTitle: {
+        fontSize: 14,
+        fontWeight: '800',
+        color: '#065f46',
+        flex: 1,
+    },
+    verifiedSmallBadge: {
+        width: 20,
+        height: 20,
+        borderRadius: 10,
+        backgroundColor: '#d1fae5',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    alternativeRouteDescription: {
+        fontSize: 13,
+        lineHeight: 20,
+        color: '#047857',
+        marginTop: 10,
+    },
+    alternativeRouteInfo: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        marginTop: 10,
+    },
+    alternativeRouteInfoText: {
+        fontSize: 12,
+        color: '#6b7280',
+        fontWeight: '600',
+    },
+    minimalInfoNotice: {
+        marginTop: 20,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        backgroundColor: '#f9fafb',
+        borderRadius: 12,
+        padding: 12,
+    },
+    minimalInfoText: {
+        flex: 1,
+        fontSize: 13,
+        color: '#6b7280',
+        fontWeight: '500',
+    },
     divider: {
         height: 1,
         backgroundColor: '#f3f4f6',
-        marginTop: 28,
+        marginTop: 24,
         marginBottom: 18,
     },
     actions: {
