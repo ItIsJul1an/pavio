@@ -13,6 +13,9 @@ import {Navigation, MapPin, X, Locate, Clock, Route, Check, Search} from 'lucide
 import {GooglePlacePrediction, InputField, PlaceSuggestion} from '../../../shared/types/placesSearch'
 import {BackButton} from '../buttons/rounded/backButton'
 import {RouteInfo} from '../../../shared/types/routeInfo'
+import {useTheme, useThemedStyles} from "../../../shared/theme/themeProvider";
+import {Theme} from "../../../shared/theme/types";
+import {palette} from "../../../shared/theme/tokens";
 
 interface RouteInputPanelProps {
     variant?: 'overlay' | 'embedded'
@@ -86,11 +89,15 @@ export const RouteInputPanel: React.FC<RouteInputPanelProps> = ({
         onInputBlur()
     }
 
+    // theme
+    const theme = useTheme()
+    const styles = useThemedStyles(createStyles)
+
     return (
         <Animated.View
             style={[
                 isEmbedded ? styles.containerEmbedded : styles.container,
-                !isEmbedded && { paddingTop, transform: [{ translateY: translateY! }] },
+                !isEmbedded && {paddingTop, transform: [{translateY: translateY!}]},
             ]}
         >
             {/* Header - only in overlay mode, embedded screens bring their own header */}
@@ -114,7 +121,7 @@ export const RouteInputPanel: React.FC<RouteInputPanelProps> = ({
                             icon={
                                 isUsingCurrentLocation
                                     ? <Locate size={18} color="#2563eb"/>
-                                    : <Navigation size={18} color="#2563eb"/>
+                                    : <Navigation size={18} color={theme.colors.icon}/>
                             }
                             label={isUsingCurrentLocation ? 'Aktueller Standort' : (selectedStart?.label ?? '')}
                             subtitle={isUsingCurrentLocation ? 'GPS-Position' : selectedStart?.subtitle}
@@ -124,7 +131,7 @@ export const RouteInputPanel: React.FC<RouteInputPanelProps> = ({
                         />
                     ) : (
                         <LocationInput
-                            icon={<Search size={18} color="#9ca3af"/>}
+                            icon={<Search size={18} color={theme.colors.icon}/>}
                             value={startValue}
                             placeholder="Startpunkt suchen..."
                             isActive={activeInput === 'start'}
@@ -138,7 +145,7 @@ export const RouteInputPanel: React.FC<RouteInputPanelProps> = ({
                     {/* Destination Input - Show as Chip when confirmed AND not editing */}
                     {selectedDestination && activeInput !== 'destination' ? (
                         <SelectedPlaceChip
-                            icon={<MapPin size={18} color="#111111"/>}
+                            icon={<MapPin size={18} color={theme.colors.icon}/>}
                             label={selectedDestination.label}
                             subtitle={selectedDestination.subtitle}
                             onEdit={() => onInputFocus('destination')}
@@ -240,26 +247,33 @@ interface RouteTimelineProps {
     isDestinationConfirmed: boolean
 }
 
-const RouteTimeline: React.FC<RouteTimelineProps> = ({isStartConfirmed, isDestinationConfirmed}) => (
-    <View style={styles.timeline}>
-        <View style={[
-            styles.timelineDot,
-            isStartConfirmed && styles.confirmedStartDot
-        ]}>
-            {isStartConfirmed && <Check size={10} color="#ffffff"/>}
+const RouteTimeline: React.FC<RouteTimelineProps> = ({isStartConfirmed, isDestinationConfirmed}) => {
+
+    const theme = useTheme()
+    const styles = useThemedStyles(createStyles)
+
+    return (
+        <View style={styles.timeline}>
+            <View style={[
+                styles.timelineDot,
+                isStartConfirmed && styles.confirmedStartDot
+            ]}>
+                {isStartConfirmed && <Check size={10} color="#ffffff"/>}
+            </View>
+            <View style={[
+                styles.timelineLine,
+                (isStartConfirmed && isDestinationConfirmed) && styles.timelineLineActive
+            ]}/>
+            <View style={[
+                styles.timelineDot,
+                isDestinationConfirmed && styles.confirmedDestinationDot
+            ]}>
+                {isDestinationConfirmed && <Check size={10} color="#ffffff"/>}
+            </View>
         </View>
-        <View style={[
-            styles.timelineLine,
-            (isStartConfirmed && isDestinationConfirmed) && styles.timelineLineActive
-        ]}/>
-        <View style={[
-            styles.timelineDot,
-            isDestinationConfirmed && styles.confirmedDestinationDot
-        ]}>
-            {isDestinationConfirmed && <Check size={10} color="#ffffff"/>}
-        </View>
-    </View>
-)
+    )
+
+}
 
 interface SelectedPlaceChipProps {
     icon: React.ReactNode
@@ -277,38 +291,44 @@ const SelectedPlaceChip: React.FC<SelectedPlaceChipProps> = ({
                                                                  onEdit,
                                                                  onClear,
                                                                  variant,
-                                                             }) => (
-    <Pressable
-        style={[
-            styles.chipWrapper,
-            variant === 'start' ? styles.chipStart : styles.chipDestination
-        ]}
-        onPress={onEdit}
-    >
-        <View style={[
-            styles.chipIconContainer,
-            variant === 'start' ? styles.chipIconStart : styles.chipIconDestination
-        ]}>
-            {icon}
-        </View>
-        <View style={styles.chipTextContainer}>
-            <Text style={styles.chipLabel} numberOfLines={1}>{label}</Text>
-            {subtitle && (
-                <Text style={styles.chipSubtitle} numberOfLines={1}>{subtitle}</Text>
-            )}
-        </View>
+                                                             }) => {
+
+    const theme = useTheme()
+    const styles = useThemedStyles(createStyles)
+
+    return (
         <Pressable
-            onPress={(e) => {
-                e.stopPropagation?.()
-                onClear()
-            }}
-            hitSlop={12}
-            style={styles.chipClearButton}
+            style={[
+                styles.chipWrapper,
+                variant === 'start' ? styles.chipStart : styles.chipDestination
+            ]}
+            onPress={onEdit}
         >
-            <X size={16} color="#6b7280"/>
+            <View style={[
+                styles.chipIconContainer,
+                variant === 'start' ? styles.chipIconStart : styles.chipIconDestination
+            ]}>
+                {icon}
+            </View>
+            <View style={styles.chipTextContainer}>
+                <Text style={styles.chipLabel} numberOfLines={1}>{label}</Text>
+                {subtitle && (
+                    <Text style={styles.chipSubtitle} numberOfLines={1}>{subtitle}</Text>
+                )}
+            </View>
+            <Pressable
+                onPress={(e) => {
+                    e.stopPropagation?.()
+                    onClear()
+                }}
+                hitSlop={12}
+                style={styles.chipClearButton}
+            >
+                <X size={16} color="#6b7280"/>
+            </Pressable>
         </Pressable>
-    </Pressable>
-)
+    )
+}
 
 interface LocationInputProps {
     icon: React.ReactNode
@@ -349,6 +369,9 @@ const LocationInput: React.FC<LocationInputProps> = ({
             return () => clearTimeout(timer)
         }
     }, [isActive, autoFocusOnMount])
+
+    const theme = useTheme()
+    const styles = useThemedStyles(createStyles)
 
     return (
         <Pressable
@@ -391,327 +414,383 @@ const SuggestionsList: React.FC<SuggestionsListProps> = ({
                                                              suggestions,
                                                              isLoading,
                                                              onSelect,
-                                                         }) => (
-    <View style={styles.suggestionsContainer}>
-        {isLoading ? (
-            <View style={styles.loadingContainer}>
-                <ActivityIndicator size="small" color="#2563eb"/>
-                <Text style={styles.loadingText}>Suche...</Text>
-            </View>
-        ) : (
-            suggestions.map((prediction, index) => (
-                <Pressable
-                    key={prediction.place_id}
-                    style={({pressed}) => [
-                        styles.suggestionItem,
-                        pressed && styles.suggestionItemPressed,
-                        index === suggestions.length - 1 && styles.suggestionItemLast
-                    ]}
-                    onPress={() => onSelect(prediction)}
-                >
-                    <View style={styles.suggestionIconContainer}>
-                        <MapPin size={16} color="#6b7280"/>
-                    </View>
+                                                         }) => {
 
-                    <View style={styles.suggestionTextContainer}>
-                        <Text style={styles.suggestionTitle} numberOfLines={1}>
-                            {prediction.structured_formatting.main_text}
-                        </Text>
-                        {prediction.structured_formatting.secondary_text && (
-                            <Text style={styles.suggestionSubtitle} numberOfLines={1}>
-                                {prediction.structured_formatting.secondary_text}
+    const theme = useTheme()
+    const styles = useThemedStyles(createStyles)
+
+    return (
+        <View style={styles.suggestionsContainer}>
+            {isLoading ? (
+                <View style={styles.loadingContainer}>
+                    <ActivityIndicator size="small" color="#2563eb"/>
+                    <Text style={styles.loadingText}>Suche...</Text>
+                </View>
+            ) : (
+                suggestions.map((prediction, index) => (
+                    <Pressable
+                        key={prediction.place_id}
+                        style={({pressed}) => [
+                            styles.suggestionItem,
+                            pressed && styles.suggestionItemPressed,
+                            index === suggestions.length - 1 && styles.suggestionItemLast
+                        ]}
+                        onPress={() => onSelect(prediction)}
+                    >
+                        <View style={styles.suggestionIconContainer}>
+                            <MapPin size={16} color={theme.colors.icon}/>
+                        </View>
+
+                        <View style={styles.suggestionTextContainer}>
+                            <Text style={styles.suggestionTitle} numberOfLines={1}>
+                                {prediction.structured_formatting.main_text}
                             </Text>
-                        )}
-                    </View>
-                </Pressable>
-            ))
-        )}
-    </View>
-)
+                            {prediction.structured_formatting.secondary_text && (
+                                <Text style={styles.suggestionSubtitle} numberOfLines={1}>
+                                    {prediction.structured_formatting.secondary_text}
+                                </Text>
+                            )}
+                        </View>
+                    </Pressable>
+                ))
+            )}
+        </View>
+    )
+}
 
-const styles = StyleSheet.create({
-    container: {
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        backgroundColor: '#ffffff',
-        borderBottomLeftRadius: 28,
-        borderBottomRightRadius: 28,
-        paddingHorizontal: 20,
-        paddingBottom: 20,
-        shadowColor: '#000000',
-        shadowOpacity: 0.1,
-        shadowRadius: 16,
-        shadowOffset: {width: 0, height: 8},
-        elevation: 8,
-        zIndex: 20,
-    },
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 14,
-        marginBottom: 18,
-    },
-    title: {
-        fontSize: 20,
-        fontWeight: '700',
-        color: '#111111',
-    },
-    inputsRow: {
-        flexDirection: 'row',
-        gap: 14,
-    },
-    timeline: {
-        alignItems: 'center',
-        paddingVertical: 14,
-    },
-    timelineDot: {
-        width: 20,
-        height: 20,
-        borderRadius: 10,
-        backgroundColor: '#e5e7eb',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    confirmedStartDot: {
-        backgroundColor: '#2563eb',
-    },
-    confirmedDestinationDot: {
-        backgroundColor: '#111111',
-    },
-    timelineLine: {
-        flex: 1,
-        width: 2,
-        backgroundColor: '#e5e7eb',
-        marginVertical: 4,
-    },
-    timelineLineActive: {
-        backgroundColor: '#22c55e',
-    },
-    inputStack: {
-        flex: 1,
-        gap: 10,
-    },
-    inputWrapper: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#f3f4f6',
-        borderRadius: 14,
-        paddingHorizontal: 14,
-        height: 50,
-        gap: 10,
-        borderWidth: 2,
-        borderColor: 'transparent',
-    },
-    activeInputWrapper: {
-        borderColor: '#2563eb',
-        backgroundColor: '#ffffff',
-    },
-    input: {
-        flex: 1,
-        fontSize: 15,
-        color: '#111111',
-    },
-    // Chip Styles
-    chipWrapper: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        borderRadius: 14,
-        paddingLeft: 4,
-        paddingRight: 10,
-        height: 50,
-        gap: 10,
-    },
-    chipStart: {
-        backgroundColor: '#eff6ff',
-    },
-    chipDestination: {
-        backgroundColor: '#f0fdf4',
-    },
-    chipIconContainer: {
-        width: 42,
-        height: 42,
-        borderRadius: 12,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    chipIconStart: {
-        backgroundColor: '#dbeafe',
-    },
-    chipIconDestination: {
-        backgroundColor: '#dcfce7',
-    },
-    chipTextContainer: {
-        flex: 1,
-    },
-    chipLabel: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: '#111111',
-    },
-    chipSubtitle: {
-        fontSize: 12,
-        color: '#6b7280',
-        marginTop: 1,
-    },
-    chipClearButton: {
-        padding: 6,
-    },
-    // Empty State
-    emptyStateContainer: {
-        marginTop: 12,
-        paddingVertical: 16,
-        paddingHorizontal: 16,
-        backgroundColor: '#f9fafb',
-        borderRadius: 14,
-        alignItems: 'center',
-    },
-    emptyStateText: {
-        fontSize: 14,
-        color: '#6b7280',
-    },
-    // Quick Actions Styles
-    quickActionsContainer: {
-        marginTop: 12,
-        backgroundColor: '#f9fafb',
-        borderRadius: 14,
-        overflow: 'hidden',
-    },
-    quickActionItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 14,
-        paddingHorizontal: 14,
-        gap: 12,
-    },
-    quickActionItemPressed: {
-        backgroundColor: '#eff6ff',
-    },
-    quickActionIconContainer: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        backgroundColor: '#dbeafe',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    quickActionTextContainer: {
-        flex: 1,
-    },
-    quickActionTitle: {
-        fontSize: 15,
-        fontWeight: '600',
-        color: '#111111',
-    },
-    quickActionSubtitle: {
-        fontSize: 13,
-        color: '#6b7280',
-        marginTop: 2,
-    },
-    // Suggestions Styles
-    suggestionsContainer: {
-        marginTop: 12,
-        backgroundColor: '#f9fafb',
-        borderRadius: 14,
-        overflow: 'hidden',
-    },
-    loadingContainer: {
-        flexDirection: 'row',
-        padding: 16,
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 10,
-    },
-    loadingText: {
-        fontSize: 14,
-        color: '#6b7280',
-    },
-    suggestionItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 12,
-        paddingHorizontal: 14,
-        gap: 12,
-        borderBottomWidth: 1,
-        borderBottomColor: '#e5e7eb',
-    },
-    suggestionItemPressed: {
-        backgroundColor: '#eff6ff',
-    },
-    suggestionItemLast: {
-        borderBottomWidth: 0,
-    },
-    suggestionIconContainer: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
-        backgroundColor: '#e5e7eb',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    suggestionTextContainer: {
-        flex: 1,
-    },
-    suggestionTitle: {
-        fontSize: 15,
-        fontWeight: '500',
-        color: '#111111',
-    },
-    suggestionSubtitle: {
-        fontSize: 13,
-        color: '#6b7280',
-        marginTop: 2,
-    },
-    // Route Info Styles
-    routeInfoContainer: {
-        marginTop: 16,
-        backgroundColor: '#f0fdf4',
-        borderRadius: 14,
-        padding: 16,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 10,
-    },
-    routeSearchingText: {
-        fontSize: 14,
-        color: '#6b7280',
-    },
-    routeInfoRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 20,
-    },
-    routeInfoItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-    },
-    routeInfoValue: {
-        fontSize: 16,
-        fontWeight: '600',
-        color: '#111111',
-    },
-    routeInfoDivider: {
-        width: 1,
-        height: 24,
-        backgroundColor: '#d1d5db',
-    },
-    // Dismiss overlay
-    dismissOverlay: {
-        position: 'absolute',
-        top: '100%',
-        left: -20,
-        right: -20,
-        height: 2000,
-        backgroundColor: 'transparent',
-    },
-    containerEmbedded: {
-        backgroundColor: '#ffffff',
-        borderRadius: 18,
-        padding: 16,
-        borderWidth: 1,
-        borderColor: '#E5E1DA',
-    },
-})
+const createStyles = (theme: Theme) =>
+    StyleSheet.create({
+        container: {
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            backgroundColor: theme.colors.surface,
+            borderBottomLeftRadius: 28,
+            borderBottomRightRadius: 28,
+            paddingHorizontal: 20,
+            paddingBottom: 20,
+            shadowColor: '#000000',
+            shadowOpacity: 0.1,
+            shadowRadius: 16,
+            shadowOffset: { width: 0, height: 8 },
+            elevation: 8,
+            zIndex: 20,
+        },
+
+        header: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 14,
+            marginBottom: 18,
+        },
+
+        title: {
+            fontSize: 20,
+            fontWeight: '700',
+            color: theme.colors.text,
+        },
+
+        inputsRow: {
+            flexDirection: 'row',
+            gap: 14,
+        },
+
+        timeline: {
+            alignItems: 'center',
+            paddingVertical: 14,
+        },
+
+        timelineDot: {
+            width: 20,
+            height: 20,
+            borderRadius: 10,
+            backgroundColor: theme.colors.surface,
+            alignItems: 'center',
+            justifyContent: 'center',
+        },
+
+        confirmedStartDot: {
+            backgroundColor: theme.colors.primary,
+        },
+
+        confirmedDestinationDot: {
+            backgroundColor: theme.colors.secondary,
+        },
+
+        timelineLine: {
+            flex: 1,
+            width: 2,
+            backgroundColor: theme.colors.border,
+            marginVertical: 4,
+        },
+
+        timelineLineActive: {
+            backgroundColor: theme.colors.primary,
+        },
+
+        inputStack: {
+            flex: 1,
+            gap: 10,
+        },
+
+        inputWrapper: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: theme.colors.surface,
+            borderRadius: 14,
+            paddingHorizontal: 14,
+            height: 50,
+            gap: 10,
+            borderWidth: 2,
+            borderColor: theme.colors.border,
+        },
+
+        activeInputWrapper: {
+            borderColor: theme.colors.primary,
+        },
+
+        input: {
+            flex: 1,
+            fontSize: 15,
+            color: theme.colors.text,
+        },
+
+        // Chips
+        chipWrapper: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            borderRadius: 14,
+            paddingLeft: 4,
+            paddingRight: 10,
+            height: 50,
+            gap: 10,
+        },
+
+        chipStart: {
+            backgroundColor: theme.colors.accentSoftBg,
+        },
+
+        chipDestination: {
+            backgroundColor: theme.colors.successSoftBg,
+        },
+
+        chipIconContainer: {
+            width: 42,
+            height: 42,
+            borderRadius: 12,
+            alignItems: 'center',
+            justifyContent: 'center',
+        },
+
+        chipIconStart: {
+            backgroundColor: theme.colors.accentSoftBg,
+        },
+
+        chipIconDestination: {
+            backgroundColor: theme.colors.successSoftBg,
+        },
+
+        chipTextContainer: {
+            flex: 1,
+        },
+
+        chipLabel: {
+            fontSize: 14,
+            fontWeight: '600',
+            color: theme.colors.text,
+        },
+
+        chipSubtitle: {
+            fontSize: 12,
+            color: theme.colors.textSecondary,
+            marginTop: 1,
+        },
+
+        chipClearButton: {
+            padding: 6,
+        },
+
+        // Empty State
+        emptyStateContainer: {
+            marginTop: 12,
+            paddingVertical: 16,
+            paddingHorizontal: 16,
+            backgroundColor: theme.colors.surface,
+            borderRadius: 14,
+            alignItems: 'center',
+        },
+
+        emptyStateText: {
+            fontSize: 14,
+            color: theme.colors.textSecondary,
+        },
+
+        // Quick Actions
+        quickActionsContainer: {
+            marginTop: 12,
+            backgroundColor: theme.colors.surface,
+            borderRadius: 14,
+            overflow: 'hidden',
+        },
+
+        quickActionItem: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingVertical: 14,
+            paddingHorizontal: 14,
+            gap: 12,
+        },
+
+        quickActionItemPressed: {
+            backgroundColor: theme.colors.accentSoftBg,
+        },
+
+        quickActionIconContainer: {
+            width: 40,
+            height: 40,
+            borderRadius: 20,
+            backgroundColor: theme.colors.accentSoftBg,
+            alignItems: 'center',
+            justifyContent: 'center',
+        },
+
+        quickActionTextContainer: {
+            flex: 1,
+        },
+
+        quickActionTitle: {
+            fontSize: 15,
+            fontWeight: '600',
+            color: theme.colors.text,
+        },
+
+        quickActionSubtitle: {
+            fontSize: 13,
+            color: theme.colors.textSecondary,
+            marginTop: 2,
+        },
+
+        // Suggestions
+        suggestionsContainer: {
+            marginTop: 12,
+            backgroundColor: theme.colors.surface,
+            borderRadius: 14,
+            overflow: 'hidden',
+        },
+
+        loadingContainer: {
+            flexDirection: 'row',
+            padding: 16,
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 10,
+        },
+
+        loadingText: {
+            fontSize: 14,
+            color: theme.colors.textSecondary,
+        },
+
+        suggestionItem: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingVertical: 12,
+            paddingHorizontal: 14,
+            gap: 12,
+            borderBottomWidth: 1,
+            borderBottomColor: theme.colors.border,
+        },
+
+        suggestionItemPressed: {
+            backgroundColor: theme.colors.accentSoftBg,
+        },
+
+        suggestionItemLast: {
+            borderBottomWidth: 0,
+        },
+
+        suggestionIconContainer: {
+            width: 32,
+            height: 32,
+            borderRadius: 16,
+            backgroundColor: theme.colors.border,
+            alignItems: 'center',
+            justifyContent: 'center',
+        },
+
+        suggestionTextContainer: {
+            flex: 1,
+        },
+
+        suggestionTitle: {
+            fontSize: 15,
+            fontWeight: '500',
+            color: theme.colors.text,
+        },
+
+        suggestionSubtitle: {
+            fontSize: 13,
+            color: theme.colors.textSecondary,
+            marginTop: 2,
+        },
+
+        // Route Info
+        routeInfoContainer: {
+            marginTop: 16,
+            backgroundColor: theme.colors.successSoftBg,
+            borderRadius: 14,
+            padding: 16,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 10,
+        },
+
+        routeSearchingText: {
+            fontSize: 14,
+            color: theme.colors.textSecondary,
+        },
+
+        routeInfoRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 20,
+        },
+
+        routeInfoItem: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+        },
+
+        routeInfoValue: {
+            fontSize: 16,
+            fontWeight: '600',
+            color: theme.colors.text,
+        },
+
+        routeInfoDivider: {
+            width: 1,
+            height: 24,
+            backgroundColor: theme.colors.border,
+        },
+
+        // Dismiss overlay
+        dismissOverlay: {
+            position: 'absolute',
+            top: '100%',
+            left: -20,
+            right: -20,
+            height: 2000,
+            backgroundColor: 'transparent',
+        },
+
+        containerEmbedded: {
+            backgroundColor: theme.colors.surface,
+            borderRadius: 18,
+            padding: 16,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+        },
+    })

@@ -39,7 +39,7 @@ export default function RouteCard({
             ? theme.colors.error
             : status === 'free'
                 ? theme.colors.success
-                : theme.colors.border
+                : palette.primary200
 
     const styles = StyleSheet.create({
         card: {
