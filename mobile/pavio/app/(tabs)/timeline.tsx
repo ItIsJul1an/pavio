@@ -13,13 +13,14 @@ import {de} from 'date-fns/locale'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
 
 import {Closure, ClosureType} from '../../shared/types/closure'
-import {subscribeToUpcomingClosures} from '../../lib/collections/closures'
+import {fetchUpcomingClosuresPage} from '../../lib/collections/closures'
+import type {QueryDocumentSnapshot} from 'firebase/firestore'
 import {Drawer} from "../../components/ui/drawer/drawer";
 import {RouteHazardDrawerContent} from "../../components/form/map/routeHazardDrawerContent";
 import {RouteInfo} from "../../shared/types/routeInfo";
 import {AnimatedDrawerContentSwitcher} from "../../components/form/map/animatedDrawerContentSwitcher";
 
-type FilterType = 'all' | 'routes' | 'construction'
+type FilterType = 'all' | 'running' | 'routes' | 'construction'
 
 const typeLabels: Record<ClosureType, string> = {
     construction: 'Baustelle',
@@ -108,41 +109,67 @@ const groupClosuresByMonth = (closures: Closure[]): GroupedClosures[] => {
 
 export default function Timeline() {
 
+    const PAGE_SIZE = 15
+
     const insets = useSafeAreaInsets()
 
     const [activeFilter, setActiveFilter] = useState<FilterType>('all')
     const [closures, setClosures] = useState<Closure[]>([])
     const [selectedClosure, setSelectedClosure] = useState<Closure | null>(null)
 
-    const [refreshing, setRefreshing] = useState(false)
+    const [cursor, setCursor] = useState<QueryDocumentSnapshot | null>(null)
+    const [hasMore, setHasMore] = useState(true)
     const [isLoading, setIsLoading] = useState(true)
+    const [isLoadingMore, setIsLoadingMore] = useState(false)
+    const [refreshing, setRefreshing] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
-    useEffect(() => {
-        setIsLoading(true)
-        setError(null)
+    const loadInitial = useCallback(async (isRefresh = false) => {
+        try {
+            setError(null)
 
-        const unsubscribe = subscribeToUpcomingClosures(
-            (loadedClosures) => {
-                setClosures(loadedClosures)
-                setIsLoading(false)
-                setRefreshing(false)
-            },
-            (err) => {
-                console.error('Error loading closures:', err)
-                setError('Fehler beim Laden der Daten')
-                setIsLoading(false)
-                setRefreshing(false)
-            }
-        )
+            if (!isRefresh) setIsLoading(true)
 
-        return () => unsubscribe()
+            const page = await fetchUpcomingClosuresPage(PAGE_SIZE, null)
+
+            setClosures(page.closures)
+            setCursor(page.nextCursor)
+            setHasMore(page.hasMore)
+        } catch (err) {
+            console.error('Error loading closures:', err)
+            setError('Fehler beim Laden der Daten')
+        } finally {
+            setIsLoading(false)
+            setRefreshing(false)
+        }
     }, [])
 
-    /* Only for showing the loader, data is loaded automatically using the stream */
+    const loadMore = useCallback(async () => {
+        if (!hasMore || isLoadingMore || isLoading) return
+
+        try {
+            setIsLoadingMore(true)
+
+            const page = await fetchUpcomingClosuresPage(PAGE_SIZE, cursor)
+
+            setClosures((prev) => [...prev, ...page.closures])
+            setCursor(page.nextCursor)
+            setHasMore(page.hasMore)
+        } catch (err) {
+            console.error('Error loading more closures:', err)
+        } finally {
+            setIsLoadingMore(false)
+        }
+    }, [cursor, hasMore, isLoadingMore, isLoading])
+
+    useEffect(() => {
+        loadInitial()
+    }, [loadInitial])
+
     const onRefresh = useCallback(() => {
         setRefreshing(true)
-    }, [])
+        loadInitial(true)
+    }, [loadInitial])
 
     const filteredClosures = useMemo(() => {
         if (activeFilter === 'all') return closures
@@ -157,7 +184,8 @@ export default function Timeline() {
     }, [filteredClosures])
 
     const filters: { key: FilterType; label: string }[] = [
-        {key: 'all', label: 'Alle zeigen'},
+        {key: 'all', label: 'Alle Zukünftigen'},
+        {key: 'running', label: 'Laufende'},
         {key: 'routes', label: 'Meine Routen'},
         {key: 'construction', label: 'Baustellen'},
     ]
@@ -302,6 +330,22 @@ export default function Timeline() {
 
                 {/* Timeline Content */}
                 {renderContent()}
+
+                {/* Load More controls */}
+                {
+                    !error && hasMore && (
+                        <TouchableOpacity style={styles.loadMoreButton}
+                                          onPress={loadMore}
+                                          disabled={isLoadingMore}
+                                          activeOpacity={0.7}>
+                            {
+                                isLoadingMore
+                                    ? <ActivityIndicator size="small" color="#0D0221"/>
+                                    : <Text style={styles.loadMoreText}>Mehr laden</Text>
+                            }
+                        </TouchableOpacity>
+                    )
+                }
             </ScrollView>
 
             {
@@ -326,329 +370,222 @@ export default function Timeline() {
 const styles = StyleSheet.create({
     screen: {
         flex: 1,
-        backgroundColor:
-            '#FFFFFF',
-    }
-    ,
+        backgroundColor: '#FFFFFF',
+    },
     container: {
         flex: 1,
-    }
-    ,
+    },
     scrollContent: {
         paddingHorizontal: 16,
-        paddingBottom:
-            32,
-    }
-    ,
+        paddingBottom: 32,
+    },
     header: {
         paddingTop: 24,
-        paddingBottom:
-            16,
-    }
-    ,
+        paddingBottom: 16,
+    },
     heading: {
         fontSize: 28,
-        fontWeight:
-            '700',
-        color:
-            '#0D0221',
-    }
-    ,
+        fontWeight: '700',
+        color: '#0D0221',
+    },
     subtitle: {
         marginTop: 4,
-        fontSize:
-            15,
-        color:
-            '#564E64',
-        lineHeight:
-            20,
-    }
-    ,
+        fontSize: 15,
+        color: '#564E64',
+        lineHeight: 20,
+    },
     filterContainer: {
         flexDirection: 'row',
-        gap:
-            8,
-        marginBottom:
-            24,
-    }
-    ,
+        gap: 8,
+        marginBottom: 24,
+    },
     filterButton: {
         paddingHorizontal: 16,
-        paddingVertical:
-            10,
-        borderRadius:
-            999,
-        backgroundColor:
-            '#FFFFFF',
-        borderWidth:
-            1,
-        borderColor:
-            '#C3C0C8',
-    }
-    ,
+        paddingVertical: 10,
+        borderRadius: 999,
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#C3C0C8',
+    },
     filterButtonActive: {
         backgroundColor: '#0D0221',
-        borderColor:
-            '#0D0221',
-    }
-    ,
+        borderColor: '#0D0221',
+    },
     filterText: {
         fontSize: 14,
-        fontWeight:
-            '600',
-        color:
-            '#0D0221',
-    }
-    ,
+        fontWeight: '600',
+        color: '#0D0221',
+    },
     filterTextActive: {
         color: '#FFFFFF',
-    }
-    ,
+    },
     monthSection: {
         marginBottom: 24,
-    }
-    ,
+    },
     monthLabel: {
         fontSize: 12,
-        fontWeight:
-            '700',
-        color:
-            '#564E64',
-        letterSpacing:
-            1.5,
-        marginBottom:
-            12,
-        marginLeft:
-            56,
-    }
-    ,
+        fontWeight: '700',
+        color: '#564E64',
+        letterSpacing: 1.5,
+        marginBottom: 12,
+        marginLeft: 56,
+    },
     timelineContainer: {
         position: 'relative',
-    }
-    ,
+    },
     timelineLine: {
         position: 'absolute',
-        left:
-            21,
-        top:
-            8,
-        bottom:
-            8,
-        width:
-            2,
-        backgroundColor:
-            '#E7E6E9',
-        borderRadius:
-            1,
-    }
-    ,
+        left: 21,
+        top: 8,
+        bottom: 8,
+        width: 2,
+        backgroundColor: '#E7E6E9',
+        borderRadius: 1,
+    },
     closureItem: {
         flexDirection: 'row',
-        marginBottom:
-            16,
-        alignItems:
-            'flex-start',
-        gap:
-            12,
-    }
-    ,
+        marginBottom: 16,
+        alignItems: 'flex-start',
+        gap: 12,
+    },
     railColumn: {
         width: 44,
-        alignItems:
-            'center',
-        paddingTop:
-            6,
-    }
-    ,
+        alignItems: 'center',
+        paddingTop: 6,
+    },
     dayCircle: {
         width: 30,
-        height:
-            30,
-        borderRadius:
-            20,
-        alignItems:
-            'center',
-        justifyContent:
-            'center',
-        borderWidth:
-            2,
-        borderColor:
-            '#FFFFFF',
-        zIndex:
-            1,
-    }
-    ,
+        height: 30,
+        borderRadius: 20,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 2,
+        borderColor: '#FFFFFF',
+        zIndex: 1,
+    },
     dayCircleText: {
         fontSize: 12,
-        fontWeight:
-            '700',
-        color:
-            '#FFFFFF',
-    }
-    ,
+        fontWeight: '700',
+        color: '#FFFFFF',
+    },
     cardContainer: {
         flex: 1,
-    }
-    ,
+    },
     card: {
         backgroundColor: '#FFFFFF',
-        borderRadius:
-            14,
-        flexDirection:
-            'row',
-        overflow:
-            'hidden',
-        borderWidth:
-            1,
-        borderColor:
-            '#E7E6E9',
-        shadowColor:
-            '#000',
-        shadowOffset:
-            {
-                width: 0, height:
-                    2
-            }
-        ,
+        borderRadius: 14,
+        flexDirection: 'row',
+        overflow: 'hidden',
+        borderWidth: 1,
+        borderColor: '#E7E6E9',
+        shadowColor: '#000',
+        shadowOffset: {
+            width: 0,
+            height: 2
+        },
         shadowOpacity: 0.04,
-        shadowRadius:
-            8,
-        elevation:
-            2,
-    }
-    ,
+        shadowRadius: 8,
+        elevation: 2,
+    },
     cardColorBar: {
         width: 4,
-    }
-    ,
+    },
     cardContent: {
         flex: 1,
-        padding:
-            14,
-    }
-    ,
+        padding: 14,
+    },
     cardHeader: {
         flexDirection: 'row',
-        justifyContent:
-            'space-between',
-        alignItems:
-            'flex-start',
-        marginBottom:
-            6,
-    }
-    ,
+        justifyContent: 'space-between',
+        alignItems: 'flex-start',
+        marginBottom: 6,
+    },
     typeLabel: {
         fontSize: 12,
-        fontWeight:
-            '500',
-        color:
-            '#564E64',
-    }
-    ,
+        fontWeight: '500',
+        color: '#564E64',
+    },
     durationBadge: {
         paddingHorizontal: 10,
-        paddingVertical:
-            4,
-        borderRadius:
-            8,
-        backgroundColor:
-            '#F3F2F4',
-    }
-    ,
+        paddingVertical: 4,
+        borderRadius: 8,
+        backgroundColor: '#F3F2F4',
+    },
     durationText: {
         fontSize: 12,
-        fontWeight:
-            '600',
-        color:
-            '#0D0221',
-    }
-    ,
+        fontWeight: '600',
+        color: '#0D0221',
+    },
     cardTitle: {
         fontSize: 16,
-        fontWeight:
-            '700',
-        color:
-            '#0D0221',
-        marginBottom:
-            4,
-    }
-    ,
+        fontWeight: '700',
+        color: '#0D0221',
+        marginBottom: 4,
+    },
     cardDescription: {
         fontSize: 14,
-        color:
-            '#564E64',
-        lineHeight:
-            20,
-    }
-    ,
+        color: '#564E64',
+        lineHeight: 20,
+    },
     emptyState: {
         alignItems: 'center',
-        justifyContent:
-            'center',
-        paddingVertical:
-            64,
-    }
-    ,
+        justifyContent: 'center',
+        paddingVertical: 64,
+    },
     emptyText: {
         fontSize: 15,
-        color:
-            '#564E64',
-        textAlign:
-            'center',
-    }
-    ,
+        color: '#564E64',
+        textAlign: 'center',
+    },
     loadingContainer: {
         alignItems: 'center',
-        justifyContent:
-            'center',
-        paddingVertical:
-            64,
-    }
-    ,
+        justifyContent: 'center',
+        paddingVertical: 64,
+    },
     loadingText: {
         marginTop: 12,
-        fontSize:
-            15,
-        color:
-            '#564E64',
-    }
-    ,
+        fontSize: 15,
+        color: '#564E64',
+    },
     errorContainer: {
         alignItems: 'center',
-        justifyContent:
-            'center',
-        paddingVertical:
-            64,
-        paddingHorizontal:
-            16,
-    }
-    ,
+        justifyContent: 'center',
+        paddingVertical: 64,
+        paddingHorizontal: 16,
+    },
     errorText: {
         fontSize: 15,
-        color:
-            '#C8443D',
-        textAlign:
-            'center',
-        marginBottom:
-            12,
-    }
-    ,
+        color: '#C8443D',
+        textAlign: 'center',
+        marginBottom: 12,
+    },
     retryButton: {
         paddingHorizontal: 16,
-        paddingVertical:
-            8,
-        borderRadius:
-            14,
-        backgroundColor:
-            '#0D0221',
-    }
-    ,
+        paddingVertical: 8,
+        borderRadius: 14,
+        backgroundColor: '#0D0221',
+    },
     retryButtonText: {
         fontSize: 14,
-        fontWeight:
-            '600',
-        color:
-            '#FFFFFF',
-    }
-    ,
+        fontWeight: '600',
+        color: '#FFFFFF',
+    },
+    loadMoreButton: {
+        alignSelf: 'center',
+        marginTop: 8,
+        paddingHorizontal: 24,
+        paddingVertical: 12,
+        borderRadius: 999,
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#C3C0C8',
+        minWidth: 140,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    loadMoreText: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: '#0D0221',
+    },
 })
