@@ -3,12 +3,14 @@ import {View, Text, Pressable, StyleSheet, Dimensions, FlatList, ActivityIndicat
 import {useRouter} from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {onAuthStateChanged} from 'firebase/auth';
-import {auth} from '../lib/firebase';
+import {auth, db} from '../lib/firebase';
 import LottieView from "lottie-react-native";
 import * as ExpoLocation from 'expo-location'
 import { Linking } from 'react-native'
 import {Theme} from "../shared/theme/types";
 import {useTheme, useThemedStyles} from "../shared/theme/themeProvider";
+import {collection, getDocs, query, where} from 'firebase/firestore';
+import {ClosureDoc, isRouteAffectedByClosure, UserRouteDoc} from "../shared/utils/routeClosureCheck";
 
 const { width } = Dimensions.get('window');
 
@@ -61,6 +63,7 @@ export default function HomePage() {
     }, []);
 
 
+
     const finish = async () => {
         await AsyncStorage.setItem('hasOnboarded', 'true');
         router.replace('/(tabs)/map');
@@ -73,6 +76,8 @@ export default function HomePage() {
             </View>
         );
     }
+
+
 
     return (
         <View style={styles.container}>

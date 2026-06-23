@@ -57,10 +57,10 @@ const createStyles = (theme: Theme) =>
     StyleSheet.create({
     overlay: {
         flex: 1,
-        backgroundColor: theme.colors.background,
         justifyContent: 'center',
         alignItems: 'center',
         padding: 24,
+        backgroundColor: 'rgba(0, 0, 0, 0.5)',
     },
     cardWrapper: {
         width: '100%',
@@ -101,8 +101,8 @@ const createStyles = (theme: Theme) =>
         alignItems: 'center',
         marginVertical: 4,
     },
-    mapLabel: { fontSize: 13, color: '#333' },
-    mapTime: { fontSize: 13, color: '#666' },
+    mapLabel: { fontSize: 13, color: theme.colors.text },
+    mapTime: { fontSize: 13, color: theme.colors.textSecondary },
     buttonPrimary: {
         width: '100%',
         backgroundColor: theme.colors.primary,
@@ -110,6 +110,6 @@ const createStyles = (theme: Theme) =>
         borderRadius: 12,
         alignItems: 'center',
     },
-    buttonPrimaryText: { color: '#fff', fontWeight: 'bold', fontSize: 15 },
-    buttonSecondary: { color: '#666', fontSize: 14, marginTop: 4 },
+    buttonPrimaryText: { color: theme.colors.text, fontWeight: 'bold', fontSize: 15 },
+    buttonSecondary: { color: theme.colors.text, fontSize: 14, marginTop: 4 },
 });

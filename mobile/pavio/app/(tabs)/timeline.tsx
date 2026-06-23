@@ -19,6 +19,8 @@ import {Drawer} from "../../components/ui/drawer/drawer";
 import {RouteHazardDrawerContent} from "../../components/form/map/routeHazardDrawerContent";
 import {RouteInfo} from "../../shared/types/routeInfo";
 import {AnimatedDrawerContentSwitcher} from "../../components/form/map/animatedDrawerContentSwitcher";
+import {useTheme, useThemedStyles} from "../../shared/theme/themeProvider";
+import {Theme} from "../../shared/theme/types";
 
 type FilterType = 'all' | 'running' | 'routes' | 'construction'
 
@@ -123,6 +125,10 @@ export default function Timeline() {
     const [isLoadingMore, setIsLoadingMore] = useState(false)
     const [refreshing, setRefreshing] = useState(false)
     const [error, setError] = useState<string | null>(null)
+
+    //theme
+    const theme = useTheme()
+    const styles = useThemedStyles(createStyles)
 
     const loadInitial = useCallback(async (isRefresh = false) => {
         try {
@@ -367,10 +373,11 @@ export default function Timeline() {
     )
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: Theme) =>
+    StyleSheet.create({
     screen: {
         flex: 1,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: theme.colors.background,
     },
     container: {
         flex: 1,
@@ -386,12 +393,12 @@ const styles = StyleSheet.create({
     heading: {
         fontSize: 28,
         fontWeight: '700',
-        color: '#0D0221',
+        color: theme.colors.text,
     },
     subtitle: {
         marginTop: 4,
         fontSize: 15,
-        color: '#564E64',
+        color: theme.colors.textSecondary,
         lineHeight: 20,
     },
     filterContainer: {
@@ -403,21 +410,21 @@ const styles = StyleSheet.create({
         paddingHorizontal: 16,
         paddingVertical: 10,
         borderRadius: 999,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: theme.colors.background,
         borderWidth: 1,
-        borderColor: '#C3C0C8',
+        borderColor: theme.colors.border,
     },
     filterButtonActive: {
-        backgroundColor: '#0D0221',
-        borderColor: '#0D0221',
+        backgroundColor: theme.colors.accentSoftBg,
+        borderColor: theme.colors.tertiaryAction,
     },
     filterText: {
         fontSize: 14,
         fontWeight: '600',
-        color: '#0D0221',
+        color: theme.colors.text,
     },
     filterTextActive: {
-        color: '#FFFFFF',
+        color: theme.colors.text
     },
     monthSection: {
         marginBottom: 24,
@@ -425,7 +432,7 @@ const styles = StyleSheet.create({
     monthLabel: {
         fontSize: 12,
         fontWeight: '700',
-        color: '#564E64',
+        color: theme.colors.textSecondary,
         letterSpacing: 1.5,
         marginBottom: 12,
         marginLeft: 56,
@@ -439,7 +446,7 @@ const styles = StyleSheet.create({
         top: 8,
         bottom: 8,
         width: 2,
-        backgroundColor: '#E7E6E9',
+        backgroundColor: theme.colors.textSecondary,
         borderRadius: 1,
     },
     closureItem: {
@@ -460,24 +467,24 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 2,
-        borderColor: '#FFFFFF',
+        borderColor: theme.colors.border,
         zIndex: 1,
     },
     dayCircleText: {
         fontSize: 12,
         fontWeight: '700',
-        color: '#FFFFFF',
+        color: theme.colors.text,
     },
     cardContainer: {
         flex: 1,
     },
     card: {
-        backgroundColor: '#FFFFFF',
+        backgroundColor: theme.colors.background,
         borderRadius: 14,
         flexDirection: 'row',
         overflow: 'hidden',
         borderWidth: 1,
-        borderColor: '#E7E6E9',
+        borderColor: theme.colors.border,
         shadowColor: '#000',
         shadowOffset: {
             width: 0,
@@ -503,28 +510,30 @@ const styles = StyleSheet.create({
     typeLabel: {
         fontSize: 12,
         fontWeight: '500',
-        color: '#564E64',
+        color: theme.colors.textSecondary,
     },
     durationBadge: {
         paddingHorizontal: 10,
         paddingVertical: 4,
         borderRadius: 8,
-        backgroundColor: '#F3F2F4',
+        backgroundColor: theme.colors.background,
+        borderColor: theme.colors.border,
+        borderWidth: 1
     },
     durationText: {
         fontSize: 12,
         fontWeight: '600',
-        color: '#0D0221',
+        color: theme.colors.text,
     },
     cardTitle: {
         fontSize: 16,
         fontWeight: '700',
-        color: '#0D0221',
+        color: theme.colors.text,
         marginBottom: 4,
     },
     cardDescription: {
         fontSize: 14,
-        color: '#564E64',
+        color: theme.colors.textSecondary,
         lineHeight: 20,
     },
     emptyState: {
@@ -534,7 +543,7 @@ const styles = StyleSheet.create({
     },
     emptyText: {
         fontSize: 15,
-        color: '#564E64',
+        color: theme.colors.textSecondary,
         textAlign: 'center',
     },
     loadingContainer: {
@@ -545,7 +554,7 @@ const styles = StyleSheet.create({
     loadingText: {
         marginTop: 12,
         fontSize: 15,
-        color: '#564E64',
+        color: theme.colors.text,
     },
     errorContainer: {
         alignItems: 'center',
@@ -555,7 +564,7 @@ const styles = StyleSheet.create({
     },
     errorText: {
         fontSize: 15,
-        color: '#C8443D',
+        color: theme.colors.error,
         textAlign: 'center',
         marginBottom: 12,
     },
@@ -563,12 +572,12 @@ const styles = StyleSheet.create({
         paddingHorizontal: 16,
         paddingVertical: 8,
         borderRadius: 14,
-        backgroundColor: '#0D0221',
+        backgroundColor: theme.colors.background,
     },
     retryButtonText: {
         fontSize: 14,
         fontWeight: '600',
-        color: '#FFFFFF',
+        color: theme.colors.text,
     },
     loadMoreButton: {
         alignSelf: 'center',
@@ -576,9 +585,9 @@ const styles = StyleSheet.create({
         paddingHorizontal: 24,
         paddingVertical: 12,
         borderRadius: 999,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: theme.colors.background,
         borderWidth: 1,
-        borderColor: '#C3C0C8',
+        borderColor: theme.colors.border,
         minWidth: 140,
         alignItems: 'center',
         justifyContent: 'center',
@@ -586,6 +595,6 @@ const styles = StyleSheet.create({
     loadMoreText: {
         fontSize: 14,
         fontWeight: '700',
-        color: '#0D0221',
+        color: theme.colors.text,
     },
 })

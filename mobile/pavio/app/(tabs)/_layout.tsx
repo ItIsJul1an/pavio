@@ -1,10 +1,22 @@
 import {Tabs} from "expo-router";
 import {Map, Clock, Navigation, User} from 'lucide-react-native';
 import {useTheme} from "../../shared/theme/themeProvider";
+import {useEffect, useState} from 'react';
+import { auth } from '../../lib/firebase';
+import {useRouteNotifications} from "../../hooks/useRouteClosureNotification";
 
 export default function TabLayout() {
 
     const theme = useTheme()
+
+    // notification
+
+    const [notification, setNotification] = useState<{
+        title: string;
+        body: string;
+    } | null>(null);
+
+
     return (
         <Tabs screenOptions={{
             headerShown: false,

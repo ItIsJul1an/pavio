@@ -16,6 +16,8 @@ export const darkTheme = {
 
         border: palette.primary400,
 
+        tertiaryAction: palette.tertiary500,
+
 
         primary: palette.accent500,
         primaryPressed: palette.accent400,

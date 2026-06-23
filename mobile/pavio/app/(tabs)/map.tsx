@@ -44,6 +44,13 @@ import {AppText} from "../../components/form/appText";
 import {darkMapStyle} from '../../shared/theme/darkMapStyle'
 import {RouteInfo} from "../../shared/types/routeInfo";
 import {Theme} from "../../shared/theme/types";
+import {useRouteNotifications} from "../../hooks/useRouteClosureNotification";
+import {showInAppNotification} from "../../lib/notifications";
+import {ClosureDoc, UserRouteDoc} from '../../shared/utils/routeClosureCheck'
+
+import { auth, db } from "../../lib/firebase"
+import {collection, getDocs, query, where} from "firebase/firestore";
+import NotificationModal from "../../components/ui/banner/notificationBanner";
 
 // Radius für "in der Nähe" in Metern
 const NEARBY_RADIUS_METERS = 2_000
@@ -94,13 +101,14 @@ const MINIMAL_MAP_STYLE_DARK = [
 const MapScreen = () => {
 
 
-
     const navigation = useNavigation()
     const insets = useSafeAreaInsets()
     const mapRef = useRef<MapView | null>(null)
 
     const [selectedClosure, setSelectedClosure] = useState<Closure | null>(null)
     const [closures, setClosures] = useState<Closure[]>([])
+
+    const [notification, setNotification] = useState<{ title: string; body: string } | null>(null)
 
     const {region: userRegion, permissionDenied, loading: locationLoading, retryPermission} = useUserLocation()
 
@@ -137,6 +145,9 @@ const MapScreen = () => {
 
     const placesSearch = usePlacesSearch({mapRef, closures: visibleClosures})
 
+    /**
+     * CHECK FOR CLOSURES ON USER ROUTE -------------------------------------------------------------------------------
+     */
     useEffect(() => {
         return subscribeToClosures(
             setClosures,
@@ -145,6 +156,49 @@ const MapScreen = () => {
             },
         )
     }, [])
+
+    // gespeicherte Routen des Users laden
+    const [myRoutes, setMyRoutes] = useState<(UserRouteDoc & { id: string })[]>([])
+
+    useEffect(() => {
+        async function loadMyRoutes() {
+            const userId = auth.currentUser?.uid
+            if (!userId) return
+
+            const routesSnap = await getDocs(
+                query(collection(db, 'user_routes'), where('userId', '==', userId))
+            )
+            setMyRoutes(
+                routesSnap.docs.map((d) => ({id: d.id, ...(d.data() as UserRouteDoc)}))
+            )
+        }
+
+        loadMyRoutes()
+    }, [])
+
+// Adapter: Closure (App-Typ) -> ClosureDoc (für den Geo-Check)
+    function toClosureDoc(closure: Closure): ClosureDoc {
+        return {
+            latitude: closure.latitude,
+            longitude: closure.longitude,
+            geometryType: closure.geometryType === 'polygon' ? 'polygon' : undefined,
+            coordinates: closure.polygon?.map((p) => ({ lat: p.latitude, lng: p.longitude })),
+            source: closure.source,
+        }
+    }
+
+    const closureDocsForCheck = useMemo(
+        () => visibleClosures.map(toClosureDoc),
+        [visibleClosures]
+    )
+
+    useRouteNotifications({
+        routes: myRoutes,
+        closures: closureDocsForCheck,
+        onNotify: (route, title, body) => {
+            setNotification({ title, body })
+        },
+    })
 
     const activeDrawerKey = useMemo(() => {
         if (!placesSearch.route) return 'destinations'
@@ -274,7 +328,6 @@ const MapScreen = () => {
             <DestinationsDrawerContent onSelectDestination={handleSelectQuickDestination}/>
         )
     }
-
 
 
     return (
@@ -481,6 +534,17 @@ const MapScreen = () => {
 
             {/* Blocking modal when location permission is denied - app requires location to function */}
             <LocationPermissionModal visible={permissionDenied} onRetry={retryPermission}/>
+
+            <NotificationModal
+                visible={!!notification}
+                title={notification?.title ?? ''}
+                body={notification?.body ?? ''}
+                onConfirm={() => {
+                    setNotification(null)
+                    // hier später: zur Alternative/Map navigieren
+                }}
+                onDismiss={() => setNotification(null)}
+            />
         </View>
     )
 }
@@ -519,69 +583,69 @@ const SearchBar: React.FC<SearchBarProps> = ({topOffset, label, onPress}) => {
 
 const createStyles = (theme: Theme) =>
     StyleSheet.create({
-    container: {flex: 1},
-    map: {flex: 1},
+        container: {flex: 1},
+        map: {flex: 1},
 
-    nearbyBadge: {
-        position: 'absolute',
-        left: 16,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-        backgroundColor: theme.colors.background,
-        paddingHorizontal: 14,
-        paddingVertical: 10,
-        borderRadius: 20,
-        shadowColor: '#000000',
-        shadowOpacity: 0.08,
-        shadowRadius: 8,
-        shadowOffset: {width: 0, height: 2},
-        elevation: 4,
-    },
-    nearbyDot: {
-        width: 8,
-        height: 8,
-        borderRadius: 4,
-        backgroundColor: theme.colors.error,
-    },
-    nearbyText: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: theme.colors.text,
-    },
-    centerButton: {
-        position: 'absolute',
-        right: 20,
-        bottom: 25,
-        width: 48,
-        height: 48,
-        borderRadius: 24,
-        alignItems: 'center',
-        justifyContent: 'center',
-        shadowColor: '#000000',
-        shadowOpacity: 0.12,
-        shadowRadius: 8,
-        shadowOffset: {width: 0, height: 2},
-        elevation: 4,
-    },
-    searchBar: {
-        position: 'absolute',
-        left: 16,
-        right: 16,
-        height: 52,
-        borderRadius: 16,
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 16,
-        gap: 12,
-        shadowColor: '#000000',
-        shadowOpacity: 0.1,
-        shadowRadius: 12,
-        shadowOffset: {width: 0, height: 4},
-        elevation: 6,
-    },
-    searchBarText: {flex: 1, fontSize: 15},
-    drawer: {zIndex: 20},
-})
+        nearbyBadge: {
+            position: 'absolute',
+            left: 16,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+            backgroundColor: theme.colors.background,
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+            borderRadius: 20,
+            shadowColor: '#000000',
+            shadowOpacity: 0.08,
+            shadowRadius: 8,
+            shadowOffset: {width: 0, height: 2},
+            elevation: 4,
+        },
+        nearbyDot: {
+            width: 8,
+            height: 8,
+            borderRadius: 4,
+            backgroundColor: theme.colors.error,
+        },
+        nearbyText: {
+            fontSize: 14,
+            fontWeight: '700',
+            color: theme.colors.text,
+        },
+        centerButton: {
+            position: 'absolute',
+            right: 20,
+            bottom: 25,
+            width: 48,
+            height: 48,
+            borderRadius: 24,
+            alignItems: 'center',
+            justifyContent: 'center',
+            shadowColor: '#000000',
+            shadowOpacity: 0.12,
+            shadowRadius: 8,
+            shadowOffset: {width: 0, height: 2},
+            elevation: 4,
+        },
+        searchBar: {
+            position: 'absolute',
+            left: 16,
+            right: 16,
+            height: 52,
+            borderRadius: 16,
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingHorizontal: 16,
+            gap: 12,
+            shadowColor: '#000000',
+            shadowOpacity: 0.1,
+            shadowRadius: 12,
+            shadowOffset: {width: 0, height: 4},
+            elevation: 6,
+        },
+        searchBarText: {flex: 1, fontSize: 15},
+        drawer: {zIndex: 20},
+    })
 
 export default MapScreen
