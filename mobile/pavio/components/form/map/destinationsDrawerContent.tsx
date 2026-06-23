@@ -3,6 +3,8 @@ import {View, Text, Pressable, StyleSheet} from 'react-native'
 import {Home, Building2, Briefcase, Clock3, MapPin} from 'lucide-react-native'
 import {PlaceSuggestion} from "../../../shared/types/placesSearch";
 import {QUICK_DESTINATIONS, RECENT_DESTINATIONS} from "../../../shared/constants/mapConstants";
+import {useTheme, useThemedStyles} from '../../../shared/theme/themeProvider';
+import {Theme} from "../../../shared/theme/types";
 
 interface DestinationsDrawerContentProps {
     onSelectDestination: (place: PlaceSuggestion) => void
@@ -15,6 +17,10 @@ const QUICK_DESTINATION_ICONS: Record<string, ReactNode> = {
 }
 
 export const DestinationsDrawerContent = ({onSelectDestination}: DestinationsDrawerContentProps) => {
+
+    //theme
+    const theme = useTheme()
+    const styles = useThemedStyles(createStyles)
 
     return (
         <View style={styles.container}>
@@ -73,9 +79,16 @@ interface SectionHeaderProps {
     style?: object
 }
 
-const SectionHeader = ({title, style}: SectionHeaderProps) => (
-    <Text style={[styles.sectionLabel, style]}>{title}</Text>
-)
+const SectionHeader = ({title, style}: SectionHeaderProps) => {
+    //theme
+    const theme = useTheme()
+    const styles = useThemedStyles(createStyles)
+
+    return (
+
+        <Text style={[styles.sectionLabel, style]}>{title}</Text>
+    )
+}
 
 interface QuickDestinationButtonProps {
     item: PlaceSuggestion
@@ -83,13 +96,19 @@ interface QuickDestinationButtonProps {
     onPress: () => void
 }
 
-const QuickDestinationButton = ({item, icon, onPress}: QuickDestinationButtonProps) => (
+const QuickDestinationButton = ({item, icon, onPress}: QuickDestinationButtonProps) => {
+    //theme
+    const theme = useTheme()
+    const styles = useThemedStyles(createStyles)
 
-    <Pressable style={styles.quickButton} onPress={onPress}>
-        {icon}
-        <Text style={styles.quickButtonText}>{item.label}</Text>
-    </Pressable>
-)
+    return (
+
+        <Pressable style={styles.quickButton} onPress={onPress}>
+            {icon}
+            <Text style={styles.quickButtonText}>{item.label}</Text>
+        </Pressable>
+    )
+}
 
 interface DestinationListItemProps {
     item: PlaceSuggestion
@@ -97,79 +116,91 @@ interface DestinationListItemProps {
     onPress: () => void
 }
 
-const DestinationListItem = ({item, icon, onPress}: DestinationListItemProps) => (
+const DestinationListItem = ({item, icon, onPress}: DestinationListItemProps) => {
 
-    <Pressable style={styles.historyItem} onPress={onPress}>
-        <View style={styles.historyIcon}>{icon}</View>
-        <View>
-            <Text style={styles.historyTitle}>{item.label}</Text>
-            {
-                item.subtitle && (
-                    <Text style={styles.historySubtitle}>{item.subtitle}</Text>
-                )
-            }
-        </View>
-    </Pressable>
-)
+    //theme
+    const theme = useTheme()
+    const styles = useThemedStyles(createStyles)
 
-const styles = StyleSheet.create({
-    container: {
-        paddingHorizontal: 22,
-        paddingTop: 8,
-    },
-    sectionLabel: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#9ca3af',
-        letterSpacing: 1,
-        marginBottom: 14,
-    },
-    sectionMargin: {
-        marginTop: 24,
-    },
-    quickGrid: {
-        flexDirection: 'row',
-        gap: 10,
-    },
-    quickButton: {
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 8,
-        backgroundColor: '#f3f4f6',
-        paddingVertical: 14,
-        borderRadius: 14,
-    },
-    quickButtonText: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: '#374151',
-    },
-    historyItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 14,
-        paddingVertical: 14,
-        borderBottomWidth: 1,
-        borderBottomColor: '#f3f4f6',
-    },
-    historyIcon: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        backgroundColor: '#f3f4f6',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    historyTitle: {
-        fontSize: 15,
-        fontWeight: '600',
-        color: '#111111',
-    },
-    historySubtitle: {
-        fontSize: 13,
-        color: '#6b7280',
-        marginTop: 2,
-    },
-})
+    return (
+
+        <Pressable style={styles.historyItem} onPress={onPress}>
+            <View style={styles.historyIcon}>{icon}</View>
+            <View>
+                <Text style={styles.historyTitle}>{item.label}</Text>
+                {
+                    item.subtitle && (
+                        <Text style={styles.historySubtitle}>{item.subtitle}</Text>
+                    )
+                }
+            </View>
+        </Pressable>
+    )
+}
+
+const createStyles = (theme: Theme) =>
+    StyleSheet.create({
+        container: {
+            paddingHorizontal: 22,
+            paddingTop: 8,
+        },
+        sectionLabel: {
+            fontSize: 12,
+            fontWeight: '700',
+            color: theme.colors.text,
+            letterSpacing: 1,
+            marginBottom: 14,
+        },
+        sectionMargin: {
+            marginTop: 24,
+        },
+        quickGrid: {
+            flexDirection: 'row',
+            gap: 10,
+        },
+        quickButton: {
+            flex: 1,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+            backgroundColor: theme.colors.background,
+            borderColor: theme.colors.border,
+            borderWidth: 1,
+            paddingVertical: 14,
+            borderRadius: 14,
+        },
+        quickButtonText: {
+            fontSize: 14,
+            fontWeight: '600',
+            color: theme.colors.text,
+        },
+        historyItem: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 14,
+            paddingVertical: 14,
+            borderBottomWidth: 1,
+            borderBottomColor: theme.colors.border,
+        },
+        historyIcon: {
+            width: 40,
+            height: 40,
+            borderRadius: 20,
+            borderColor: theme.colors.border,
+            borderWidth: 1,
+            backgroundColor: theme.colors.background,
+            alignItems: 'center',
+            justifyContent: 'center',
+        },
+        historyTitle: {
+            fontSize: 15,
+            fontWeight: '600',
+            color: theme.colors.text,
+        },
+        historySubtitle: {
+            fontSize: 13,
+            color: theme.colors.textSecondary,
+            marginTop: 2,
+        },
+    })
