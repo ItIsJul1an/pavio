@@ -42,7 +42,7 @@ export default function PrimaryButton({label, icon: Icon, onPress, loading, disa
 
 const styles = StyleSheet.create({
     button: {
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, alignSelf: 'stretch',
     },
     label: {fontSize: 16, fontWeight: '600'},
 })

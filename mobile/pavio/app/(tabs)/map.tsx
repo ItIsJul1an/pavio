@@ -39,10 +39,11 @@ import {ClusterMarker} from "../../components/ui/map/marker/clusterMarker"
 import {useUserLocation} from '../../hooks/useUserLocation'
 import LocationPermissionModal from '../../components/ui/modal/LocationPermissionModal'
 import {subscribeToClosures} from '../../lib/collections/closures'
-import {useTheme} from "../../shared/theme/themeProvider";
+import {useTheme, useThemedStyles} from "../../shared/theme/themeProvider";
 import {AppText} from "../../components/form/appText";
 import {darkMapStyle} from '../../shared/theme/darkMapStyle'
 import {RouteInfo} from "../../shared/types/routeInfo";
+import {Theme} from "../../shared/theme/types";
 
 // Radius für "in der Nähe" in Metern
 const NEARBY_RADIUS_METERS = 2_000
@@ -92,7 +93,7 @@ const MINIMAL_MAP_STYLE_DARK = [
 
 const MapScreen = () => {
 
-    const theme = useTheme()
+
 
     const navigation = useNavigation()
     const insets = useSafeAreaInsets()
@@ -102,6 +103,10 @@ const MapScreen = () => {
     const [closures, setClosures] = useState<Closure[]>([])
 
     const {region: userRegion, permissionDenied, loading: locationLoading, retryPermission} = useUserLocation()
+
+    //theme
+    const theme = useTheme()
+    const styles = useThemedStyles(createStyles)
 
     const visibleClosures = useMemo(() => {
         const now = new Date()
@@ -270,6 +275,8 @@ const MapScreen = () => {
         )
     }
 
+
+
     return (
         <View style={styles.container}>
             <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} translucent backgroundColor='transparent'/>
@@ -370,7 +377,7 @@ const MapScreen = () => {
                     placesSearch.route && (
                         <Polyline
                             coordinates={placesSearch.route.coordinates}
-                            strokeColor={placesSearch.route.isBlocked ? '#ef4444' : '#22c55e'}
+                            strokeColor={placesSearch.route.isBlocked ? theme.colors.error : theme.colors.success}
                             strokeWidth={5}
                             lineDashPattern={[0]}
                         />
@@ -487,7 +494,9 @@ interface SearchBarProps {
 
 const SearchBar: React.FC<SearchBarProps> = ({topOffset, label, onPress}) => {
 
+    //theme
     const theme = useTheme()
+    const styles = useThemedStyles(createStyles)
 
     return (
         <Pressable style={[
@@ -508,7 +517,8 @@ const SearchBar: React.FC<SearchBarProps> = ({topOffset, label, onPress}) => {
 }
 
 
-const styles = StyleSheet.create({
+const createStyles = (theme: Theme) =>
+    StyleSheet.create({
     container: {flex: 1},
     map: {flex: 1},
 
@@ -518,7 +528,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
-        backgroundColor: '#ffffff',
+        backgroundColor: theme.colors.background,
         paddingHorizontal: 14,
         paddingVertical: 10,
         borderRadius: 20,
@@ -532,7 +542,7 @@ const styles = StyleSheet.create({
         width: 8,
         height: 8,
         borderRadius: 4,
-        backgroundColor: '#ef4444',
+        backgroundColor: theme.colors.errorSoftBg,
     },
     nearbyText: {
         fontSize: 14,

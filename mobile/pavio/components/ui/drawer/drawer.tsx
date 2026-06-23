@@ -20,6 +20,8 @@ import {
     type ViewStyle,
 } from 'react-native'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
+import {useTheme, useThemedStyles} from "../../../shared/theme/themeProvider";
+import {Theme} from "../../../shared/theme/types";
 
 const {height: SCREEN_HEIGHT} = Dimensions.get('window')
 
@@ -454,6 +456,10 @@ export const Drawer = forwardRef<DrawerRef, DrawerProps>(
         // Don't render if not visible
         if (!isVisible) return null
 
+        //theme
+        const theme = useTheme()
+        const styles = useThemedStyles(createStyles)
+
         return (
             <View style={StyleSheet.absoluteFill} pointerEvents='box-none'>
                 {
@@ -493,10 +499,11 @@ export const Drawer = forwardRef<DrawerRef, DrawerProps>(
 
 Drawer.displayName = 'Drawer'
 
-const styles = StyleSheet.create({
+const createStyles = (theme: Theme) =>
+    StyleSheet.create({
     backdrop: {
         ...StyleSheet.absoluteFillObject,
-        backgroundColor: '#000000',
+        backgroundColor: theme.colors.background,
     },
     drawer: {
         position: 'absolute',
@@ -504,7 +511,7 @@ const styles = StyleSheet.create({
         left: 0,
         right: 0,
         height: SCREEN_HEIGHT,
-        backgroundColor: '#ffffff',
+        backgroundColor: theme.colors.background,
         borderTopLeftRadius: 34,
         borderTopRightRadius: 34,
         shadowColor: '#000000',
@@ -522,7 +529,7 @@ const styles = StyleSheet.create({
         width: 48,
         height: 5,
         borderRadius: 2.5,
-        backgroundColor: '#e5e5e5',
+        backgroundColor: theme.colors.accentSoftBg,
         marginBottom: 8,
     },
     contentArea: {

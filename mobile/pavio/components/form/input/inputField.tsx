@@ -2,6 +2,7 @@ import React from 'react'
 import { View, Text, TextInput, StyleSheet } from 'react-native'
 import {useTheme, useThemedStyles} from '../../../shared/theme/themeProvider'
 import {Theme} from "../../../shared/theme/types";
+import {AppText} from "../appText";
 
 interface FormInputProps {
     label: string
@@ -16,7 +17,7 @@ export default function FormInput({ label, value, onChangeText, placeholder }: F
 
     return (
         <View style={styles.container}>
-            <Text style={styles.label}>{label}</Text>
+            <AppText variant="body" style={styles.label}>{label}</AppText>
             <TextInput
                 style={styles.input}
                 value={value}

@@ -1,5 +1,9 @@
 import { Modal, View, Text, Pressable, StyleSheet } from 'react-native';
 import { Bell } from 'lucide-react-native';
+import {useTheme, useThemedStyles} from "../../../shared/theme/themeProvider";
+import {Theme} from "../../../shared/theme/types";
+import {AppText} from "../../form/appText";
+import PrimaryButton from "../../form/buttons/solid_filled/defaultButton";
 
 type Props = {
     visible: boolean;
@@ -10,6 +14,9 @@ type Props = {
 };
 
 export default function NotificationModal({ visible, title, body, onConfirm, onDismiss }: Props) {
+    const theme = useTheme()
+    const styles = useThemedStyles(createStyles)
+
     return (
         <Modal visible={visible} transparent animationType="fade">
             <View style={styles.overlay}>
@@ -21,23 +28,23 @@ export default function NotificationModal({ visible, title, body, onConfirm, onD
 
                     <View style={styles.card}>
 
-                        <Text style={styles.title}>{title}</Text>
-                        <Text style={styles.body}>{body}</Text>
+                        <AppText variant="title" >{title}</AppText>
+                        <AppText variant="body" style={styles.body}>{body}</AppText>
 
                         {/* Mini Map Placeholder */}
                         {/*TODO: Map Preview mit Anklickfunktion zur Map und UmleitungsRoute -> gleich wie die Button Route Alternative anzeigen*/}
                         <View style={styles.mapPreview}>
-                            <Text style={styles.mapLabel}>🟢 Umfahrung Parkstraße</Text>
-                            <Text style={styles.mapTime}>+4 Min.</Text>
+                            <AppText style={styles.mapLabel}>🟢 Umfahrung Parkstraße</AppText>
+                            <AppText style={styles.mapTime}>+4 Min.</AppText>
                         </View>
 
-                        <Pressable style={styles.buttonPrimary} onPress={onConfirm}>
-                            <Text style={styles.buttonPrimaryText}>Alternative ansehen</Text>
-                        </Pressable>
+                        <PrimaryButton label="Alternative ansehen" onPress={onConfirm}>
 
-                        <Pressable onPress={onDismiss}>
-                            <Text style={styles.buttonSecondary}>Schließen</Text>
-                        </Pressable>
+                        </PrimaryButton>
+
+                        <PrimaryButton  label="Schließen" onPress={onDismiss}>
+
+                        </PrimaryButton>
                     </View>
 
                 </View>
@@ -46,10 +53,11 @@ export default function NotificationModal({ visible, title, body, onConfirm, onD
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: Theme) =>
+    StyleSheet.create({
     overlay: {
         flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.4)',
+        backgroundColor: theme.colors.background,
         justifyContent: 'center',
         alignItems: 'center',
         padding: 24,
@@ -62,14 +70,18 @@ const styles = StyleSheet.create({
         width: 52,
         height: 52,
         borderRadius: 26,
-        backgroundColor: '#fee2e2',
+        backgroundColor: theme.colors.surface,
         alignItems: 'center',
         justifyContent: 'center',
         marginBottom: -26,
         zIndex: 1,
+        borderWidth: 1,
+        borderColor: theme.colors.accentSoftBg,
     },
     card: {
-        backgroundColor: '#fff',
+        backgroundColor: theme.colors.background,
+        borderWidth: 1,
+        borderColor: theme.colors.accentSoftBg,
         borderRadius: 20,
         padding: 24,
         paddingTop: 40,
@@ -77,11 +89,11 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: 12,
     },
-    title: { fontSize: 20, fontWeight: 'bold', color: '#0D0221', textAlign: 'center' },
-    body: { fontSize: 14, color: '#666', textAlign: 'center', lineHeight: 20 },
+    title: { fontSize: 20, fontWeight: 'bold', color: theme.colors.text, textAlign: 'center' },
+    body: { color: theme.colors.warning, textAlign: 'center', lineHeight: 20 },
     mapPreview: {
         width: '100%',
-        backgroundColor: '#F5F2ED',
+        backgroundColor: theme.colors.background,
         borderRadius: 12,
         padding: 12,
         flexDirection: 'row',
@@ -93,7 +105,7 @@ const styles = StyleSheet.create({
     mapTime: { fontSize: 13, color: '#666' },
     buttonPrimary: {
         width: '100%',
-        backgroundColor: '#0D0221',
+        backgroundColor: theme.colors.primary,
         padding: 16,
         borderRadius: 12,
         alignItems: 'center',
