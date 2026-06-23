@@ -13,6 +13,7 @@ import { auth } from '../../lib/firebase'
 import { useTheme } from "../../shared/theme/themeProvider"
 import { AppText } from "../../components/form/appText"
 import PrimaryButton from "../../components/form/buttons/solid_filled/defaultButton"
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const RegisterScreen = () => {
     const router = useRouter()
@@ -45,6 +46,7 @@ const RegisterScreen = () => {
 
         try {
             await createUserWithEmailAndPassword(auth, email, password)
+            await AsyncStorage.setItem('hasOnboarded', 'false');
             router.replace('/')
         } catch (e: any) {
             switch (e.code) {
