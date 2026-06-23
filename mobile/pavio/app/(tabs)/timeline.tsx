@@ -24,16 +24,16 @@ type FilterType = 'all' | 'running' | 'routes' | 'construction'
 
 const typeLabels: Record<ClosureType, string> = {
     construction: 'Baustelle',
-    maintenance: 'Wartung',
+    maintenance: 'Instandhaltung',
     alternating_traffic: 'Wechselverkehr',
     road_closure: 'Straßensperre',
     traffic_lights: 'Ampelregelung',
     congestion: 'Stau',
-    event: 'Event',
+    event: 'Veranstaltung',
     market: 'Markt',
     procession: 'Umzug',
-    hazard: 'Gefahr',
-    other: 'Sonstiges',
+    hazard: 'Gefahrenstelle',
+    other: 'Hinweis',
 }
 
 const typeColors: Record<ClosureType, string> = {
