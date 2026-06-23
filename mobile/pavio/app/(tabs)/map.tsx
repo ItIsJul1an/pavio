@@ -542,12 +542,12 @@ const createStyles = (theme: Theme) =>
         width: 8,
         height: 8,
         borderRadius: 4,
-        backgroundColor: theme.colors.errorSoftBg,
+        backgroundColor: theme.colors.error,
     },
     nearbyText: {
         fontSize: 14,
         fontWeight: '700',
-        color: '#374151',
+        color: theme.colors.text,
     },
     centerButton: {
         position: 'absolute',
