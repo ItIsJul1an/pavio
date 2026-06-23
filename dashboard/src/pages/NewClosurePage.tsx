@@ -1,5 +1,5 @@
 import {type FormEvent, useEffect, useState} from 'react'
-import {addDoc, collection, doc, Timestamp, updateDoc} from 'firebase/firestore'
+import {addDoc, collection, doc, getDoc, Timestamp, updateDoc} from 'firebase/firestore'
 import {getDownloadURL, ref, uploadBytes} from 'firebase/storage'
 import ngeohash from 'ngeohash'
 import {z} from 'zod'
@@ -106,6 +106,7 @@ type FieldErrors = Partial<Record<keyof ClosureFormData | 'location' | 'photos' 
 
 export function NewClosurePage() {
 
+    const [gemeinde, setGemeinde] = useState<{ id: string; name: string } | null>(null)
     const [title, setTitle] = useState<string>('')
     const [type, setType] = useState<string>('')
     const [startDate, setStartDate] = useState<string>('')
@@ -131,9 +132,29 @@ export function NewClosurePage() {
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
 
     useEffect(() => {
-        console.log('in NewClosurePage')
-        console.log(location)
-    }, [location])
+        const loadGemeinde = async () => {
+            const user = auth.currentUser
+            if (!user) return
+
+            let tokenResult = await user.getIdTokenResult()
+            let gid = tokenResult.claims.gemeindeId as string | undefined
+
+            if (!gid) {
+                tokenResult = await user.getIdTokenResult(true)
+                gid = tokenResult.claims.gemeindeId as string | undefined
+            }
+
+            if (!gid) return
+
+            const snap = await getDoc(doc(db, 'municipality', gid))
+
+            if (snap.exists() && typeof snap.data().name === 'string') {
+                setGemeinde({id: gid, name: snap.data().name as string})
+            }
+        }
+
+        void loadGemeinde()
+    }, [])
 
     const createStorageSafeFileName = (fileName: string) => {
         const fileExtension = fileName.split('.').pop() ?? 'jpg'
@@ -214,7 +235,8 @@ export function NewClosurePage() {
                 latitude: data.location.latitude,
                 longitude: data.location.longitude,
                 geohash,
-                source: 'Gemeinde-Dashboard',
+                source: gemeinde ? `Gemeinde ${gemeinde.name}` : 'Gemeinde-Dashboard',
+                gemeindeId: gemeinde?.id ?? null,
                 affectedModes: data.affectedModes,
                 geometryType: data.location.geometryType,
                 coordinates: data.location.coordinates,
