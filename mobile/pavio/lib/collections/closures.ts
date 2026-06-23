@@ -7,8 +7,12 @@ import {
     query,
     where,
     orderBy,
+    limit,
+    startAfter,
     Timestamp,
     onSnapshot,
+    type QueryConstraint,
+    type QueryDocumentSnapshot,
 } from 'firebase/firestore'
 
 import {db} from '../firebase';
@@ -211,39 +215,38 @@ export async function getClosuresByType(type: Closure['type']) {
         .filter((closure): closure is Closure => closure !== null)
 }
 
-// Subscribe to upcoming closures (for timeline)
+// Paginated upcoming closures (for timeline "load more")
 
-export function subscribeToUpcomingClosures(
-    onClosuresChange: (closures: Closure[]) => void,
-    onError?: (error: Error) => void,
-) {
+export interface UpcomingClosuresPage {
+    closures: Closure[]
+    nextCursor: QueryDocumentSnapshot | null
+    hasMore: boolean
+}
+
+export async function fetchUpcomingClosuresPage(
+    pageSize: number,
+    cursor: QueryDocumentSnapshot | null,
+): Promise<UpcomingClosuresPage> {
 
     const now = new Date()
 
     // Get closures that haven't ended yet (endDate >= now) or will start in the future
-    const upcomingQuery = query(
-        colRef,
+    const constraints: QueryConstraint[] = [
         where('endDate', '>=', Timestamp.fromDate(now)),
-        orderBy('endDate', 'asc'),
-    )
+        orderBy('startDate', 'asc'),
+        ...(cursor ? [startAfter(cursor)] : []),
+        limit(pageSize),
+    ]
 
-    return onSnapshot(
-        upcomingQuery,
-        (snap) => {
-            const closures = snap.docs
-                .map((d) => normalizeClosure(d.id, d.data()))
-                .filter((closure): closure is Closure => closure !== null)
-                // Sort by startDate for timeline display
-                .sort((a, b) => {
-                    const dateA = a.startDate?.getTime() ?? 0
-                    const dateB = b.startDate?.getTime() ?? 0
-                    return dateA - dateB
-                })
+    const snap = await getDocs(query(colRef, ...constraints))
 
-            onClosuresChange(closures)
-        },
-        (error) => {
-            onError?.(error)
-        },
-    )
+    const closures = snap.docs
+        .map((d) => normalizeClosure(d.id, d.data()))
+        .filter((closure): closure is Closure => closure !== null)
+
+    return {
+        closures: closures,
+        nextCursor: snap.docs.length === pageSize ? snap.docs[pageSize - 1] : null,
+        hasMore: snap.docs.length === pageSize,
+    }
 }
