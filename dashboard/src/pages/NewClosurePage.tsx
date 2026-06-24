@@ -9,14 +9,8 @@ import ClosureLocationMap, {type ClosureLocationValue} from "../components/ui/cl
 import AlternativeRouteSection, {
     type AlternativeRouteValue
 } from "../components/ui/alternative_route/AlternativeRouteSection.tsx";
+import {type ClosureType, closureTypeOptions, closureTypes} from "../types/closureTypes.ts";
 
-const closureTypes = [
-    'construction',
-    'event',
-    'market',
-    'procession',
-    'other',
-] as const
 
 const closureSchema = z
     .object({
@@ -108,7 +102,7 @@ export function NewClosurePage() {
 
     const [gemeinde, setGemeinde] = useState<{ id: string; name: string } | null>(null)
     const [title, setTitle] = useState<string>('')
-    const [type, setType] = useState<string>('')
+    const [type, setType] = useState<ClosureType | ''>('')
     const [startDate, setStartDate] = useState<string>('')
     const [endDate, setEndDate] = useState<string>('')
     const [description, setDescription] = useState<string>('')
@@ -341,11 +335,13 @@ export function NewClosurePage() {
                                     className='w-full rounded-xl border border-pavio-border bg-[#fbfafc] px-4 py-3 text-pavio-text outline-none transition focus:border-pavio-primary focus:ring-4 focus:ring-pavio-primary/10'
                                     placeholder='z.B. Wechselweise Anhaltungen, Bauarbeiten'
                                     value={title}
-                                    onChange={(event) => setTitle(event.target.value)}
-                                />
-                                {fieldErrors.title && (
-                                    <span className='text-sm font-medium text-red-600'>{fieldErrors.title}</span>
-                                )}
+                                    onChange={(event) => setTitle(event.target.value)}/>
+
+                                {
+                                    fieldErrors.title && (
+                                        <span className='text-sm font-medium text-red-600'>{fieldErrors.title}</span>
+                                    )
+                                }
                             </label>
 
                             <label className='grid gap-2 text-sm font-semibold text-[#5d5669]'>
@@ -353,20 +349,24 @@ export function NewClosurePage() {
                                 <select
                                     className='w-full rounded-xl border border-pavio-border bg-[#fbfafc] px-4 py-3 text-pavio-text outline-none transition focus:border-pavio-primary focus:ring-4 focus:ring-pavio-primary/10'
                                     value={type}
-                                    onChange={(event) => setType(event.target.value)}
-                                >
+                                    onChange={(event) => setType(event.target.value as ClosureType)}>
                                     <option value='' disabled>
                                         Typ auswählen
                                     </option>
-                                    <option value='construction'>Baustelle</option>
-                                    <option value='event'>Veranstaltung</option>
-                                    <option value='market'>Markt</option>
-                                    <option value='procession'>Umzug / Prozession</option>
-                                    <option value='other'>Sonstiges</option>
+                                    {
+                                        closureTypeOptions.map((closureType) => (
+                                            <option key={closureType.value} value={closureType.value}>
+                                                {closureType.label}
+                                            </option>
+                                        ))
+                                    }
                                 </select>
-                                {fieldErrors.type && (
-                                    <span className='text-sm font-medium text-red-600'>{fieldErrors.type}</span>
-                                )}
+                                
+                                {
+                                    fieldErrors.type && (
+                                        <span className='text-sm font-medium text-red-600'>{fieldErrors.type}</span>
+                                    )
+                                }
                             </label>
 
                             <label className='grid gap-2 text-sm font-semibold text-[#5d5669]'>
