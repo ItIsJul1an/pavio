@@ -22,6 +22,7 @@ import {type MouseEvent, useEffect, useMemo, useState} from 'react'
 import {useNavigate} from 'react-router-dom'
 import {auth, db, storage} from '../firebase/firebase'
 import {Edit3, Loader2, Search, Trash2} from "lucide-react";
+import {type ClosureType, closureTypeLabels, closureTypeOptions} from "../types/closureTypes.ts";
 
 export function ClosuresPage() {
 
@@ -30,21 +31,13 @@ export function ClosuresPage() {
     type ClosureListItem = {
         id: string
         title: string
-        type: string
+        type: ClosureType
         startDate: Timestamp
         endDate: Timestamp
         createdBy: string
         createdByEmail?: string
         address?: string
         photoUrls?: string[]
-    }
-
-    const typeLabels: Record<string, string> = {
-        construction: 'Baustelle',
-        event: 'Veranstaltung',
-        market: 'Markt',
-        procession: 'Umzug / Prozession',
-        other: 'Sonstiges',
     }
 
     const navigate = useNavigate()
@@ -61,7 +54,6 @@ export function ClosuresPage() {
         const currentUser = auth.currentUser
 
         if (!currentUser) {
-            // eslint-disable-next-line react-hooks/set-state-in-effect
             setClosures([])
             setIsLoading(false)
             setErrorMessage('Sie müssen eingeloggt sein, um Sperren zu laden.')
@@ -235,7 +227,7 @@ export function ClosuresPage() {
                 header: 'Typ',
                 cell: ({row}) => (
                     <span className='inline-flex rounded-lg bg-[#f4f2f6] px-3 py-1.5 text-xs font-bold text-[#5d5669]'>
-                        {typeLabels[row.original.type] ?? row.original.type}
+                        {closureTypeLabels[row.original.type] ?? row.original.type}
                     </span>
                 ),
             },
@@ -325,7 +317,7 @@ export function ClosuresPage() {
             return [
                 row.original.title,
                 row.original.address,
-                typeLabels[row.original.type] ?? row.original.type,
+                closureTypeLabels[row.original.type] ?? row.original.type,
                 getClosureStatus(row.original.startDate, row.original.endDate),
             ]
                 .filter(Boolean)
@@ -382,8 +374,7 @@ export function ClosuresPage() {
                     <select
                         className='rounded-xl border border-pavio-border bg-[#fbfafc] px-4 py-3 text-sm font-bold text-[#5d5669] outline-none transition focus:border-pavio-primary focus:ring-4 focus:ring-pavio-primary/10'
                         value={statusFilter}
-                        onChange={(event) => setStatusFilter(event.target.value)}
-                    >
+                        onChange={(event) => setStatusFilter(event.target.value)}>
                         <option value='all'>Status: Alle</option>
                         <option value='Aktiv'>Aktiv</option>
                         <option value='Geplant'>Geplant</option>
@@ -393,15 +384,17 @@ export function ClosuresPage() {
                     <select
                         className='rounded-xl border border-pavio-border bg-[#fbfafc] px-4 py-3 text-sm font-bold text-[#5d5669] outline-none transition focus:border-pavio-primary focus:ring-4 focus:ring-pavio-primary/10'
                         value={typeFilter}
-                        onChange={(event) => setTypeFilter(event.target.value)}
-                    >
+                        onChange={(event) => setTypeFilter(event.target.value)}>
                         <option value='all'>Typ: Alle</option>
-                        <option value='construction'>Baustelle</option>
-                        <option value='event'>Veranstaltung</option>
-                        <option value='market'>Markt</option>
-                        <option value='procession'>Umzug / Prozession</option>
-                        <option value='other'>Sonstiges</option>
+                        {
+                            closureTypeOptions.map((closureType) => (
+                                <option key={closureType.value} value={closureType.value}>
+                                    {closureType.label}
+                                </option>
+                            ))
+                        }
                     </select>
+
 
                     <button
                         className='rounded-xl border border-pavio-border bg-white px-4 py-3 text-sm font-bold text-[#5d5669] transition hover:bg-[#fbfafc]'

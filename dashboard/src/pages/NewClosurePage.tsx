@@ -361,7 +361,7 @@ export function NewClosurePage() {
                                         ))
                                     }
                                 </select>
-                                
+
                                 {
                                     fieldErrors.type && (
                                         <span className='text-sm font-medium text-red-600'>{fieldErrors.type}</span>

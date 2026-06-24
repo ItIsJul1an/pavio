@@ -10,14 +10,7 @@ import ClosureLocationMap, {type ClosureLocationValue} from "../components/ui/cl
 import AlternativeRouteSection, {
     type AlternativeRouteValue
 } from "../components/ui/alternative_route/AlternativeRouteSection.tsx";
-
-const closureTypes = [
-    'construction',
-    'event',
-    'market',
-    'procession',
-    'other',
-] as const
+import {type ClosureType, closureTypeOptions, closureTypes} from "../types/closureTypes.ts";
 
 const closureSchema = z
     .object({
@@ -108,7 +101,7 @@ type FieldErrors = Partial<Record<keyof ClosureFormData | 'location' | 'photos' 
 type ExistingClosure = {
     id: string
     title: string
-    type: string
+    type: ClosureType
     description: string
     startDate: Timestamp
     endDate: Timestamp
@@ -146,7 +139,7 @@ export function EditClosurePage() {
     const navigate = useNavigate()
 
     const [title, setTitle] = useState<string>('')
-    const [type, setType] = useState<string>('')
+    const [type, setType] = useState<ClosureType | ''>('')
     const [startDate, setStartDate] = useState<string>('')
     const [endDate, setEndDate] = useState<string>('')
     const [description, setDescription] = useState<string>('')
@@ -471,20 +464,24 @@ export function EditClosurePage() {
                                 <select
                                     className='w-full rounded-xl border border-pavio-border bg-[#fbfafc] px-4 py-3 text-pavio-text outline-none transition focus:border-pavio-primary focus:ring-4 focus:ring-pavio-primary/10'
                                     value={type}
-                                    onChange={(event) => setType(event.target.value)}
-                                >
+                                    onChange={(event) => setType(event.target.value as ClosureType)}>
                                     <option value='' disabled>
                                         Typ auswählen
                                     </option>
-                                    <option value='construction'>Baustelle</option>
-                                    <option value='event'>Veranstaltung</option>
-                                    <option value='market'>Markt</option>
-                                    <option value='procession'>Umzug / Prozession</option>
-                                    <option value='other'>Sonstiges</option>
+                                    {
+                                        closureTypeOptions.map((closureType) => (
+                                            <option key={closureType.value} value={closureType.value}>
+                                                {closureType.label}
+                                            </option>
+                                        ))
+                                    }
                                 </select>
-                                {fieldErrors.type && (
-                                    <span className='text-sm font-medium text-red-600'>{fieldErrors.type}</span>
-                                )}
+
+                                {
+                                    fieldErrors.type && (
+                                        <span className='text-sm font-medium text-red-600'>{fieldErrors.type}</span>
+                                    )
+                                }
                             </label>
 
                             <label className='grid gap-2 text-sm font-semibold text-[#5d5669]'>
