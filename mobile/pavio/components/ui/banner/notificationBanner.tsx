@@ -23,9 +23,12 @@ export default function NotificationModal({
                                               visible, title, body, preview, startCoordinate,
                                               destinationCoordinate, onConfirm, onDismiss, isBlocked
                                           }: Props) {
+
     const theme = useTheme()
     const styles = useThemedStyles(createStyles)
 
+    /* should toggle visibility */
+    if (!visible) return null
 
     return (
         <Modal visible={visible} transparent animationType="fade">
@@ -41,7 +44,7 @@ export default function NotificationModal({
                         <AppText variant="title">{title}</AppText>
                         <AppText variant="body" style={styles.body}>{body}</AppText>
 
-                        {preview && preview.coordinates.length > 0 &&(
+                        {preview && preview.coordinates.length > 0 && (
                             <>
                                 <RoutePreviewMap
                                     coordinates={preview.coordinates}

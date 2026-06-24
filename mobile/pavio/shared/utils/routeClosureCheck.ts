@@ -1,11 +1,5 @@
 import * as turf from '@turf/turf';
-
-
-
-export interface LatLng {
-    lat: number;
-    lng: number;
-}
+import {LatLng} from '../types/closure'
 
 export interface RoutePoint {
     latitude: number;
@@ -48,7 +42,7 @@ function buildRouteLine(route: UserRouteDoc) {
 }
 
 function buildClosedPolygon(coordinates: LatLng[]) {
-    const ring = coordinates.map((c) => [c.lng, c.lat]);
+    const ring = coordinates.map((c) => [c.longitude, c.latitude]);
     const first = ring[0];
     const last = ring[ring.length - 1];
 
@@ -67,7 +61,7 @@ function isWithinBoundingBox(
 ) {
     if (!boundingBox) return true; // keine BBox vorhanden -> nicht vorab ausschließen
 
-    const { minLat, maxLat, minLng, maxLng } = boundingBox;
+    const {minLat, maxLat, minLng, maxLng} = boundingBox;
 
     return (
         closure.latitude >= minLat - BBOX_BUFFER_DEGREES &&

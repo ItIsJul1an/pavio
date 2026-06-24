@@ -126,6 +126,7 @@ const MapScreen = () => {
         title: string
         body: string
         preview?: { label: string; coordinates: { latitude: number; longitude: number }[] } | null
+        isBlocked?: boolean
     }
 
     const [notificationQueue, setNotificationQueue] = useState<RouteNotification[]>([])
@@ -232,8 +233,17 @@ const MapScreen = () => {
             latitude: closure.latitude,
             longitude: closure.longitude,
             geometryType: closure.geometryType === 'polygon' ? 'polygon' : undefined,
-            coordinates: closure.polygon?.map((p) => ({lat: p.latitude, lng: p.longitude})),
+            coordinates: closure.polygon?.map((p) => ({
+                latitude: p.latitude,
+                longitude: p.longitude
+            })),
             source: closure.source,
+            alternativeRoute: closure.alternativeRoute
+                ? {
+                    coordinates: closure.alternativeRoute.coordinates,
+                    description: closure.alternativeRoute.description,
+                }
+                : undefined,
         }
     }
 
@@ -247,23 +257,40 @@ const MapScreen = () => {
             {latitude: route.destination.latitude, longitude: route.destination.longitude}
         )
 
-        // NUR eine wirklich freie Route zählt - "am wenigsten betroffen" reicht nicht,
-        // sonst zeigen wir eine Route, die selbst noch eine Sperre enthält
-        const freeAlternative = alternatives.find(
-            (alt) => getClosuresAffectingRoute(alt.coordinates, visibleClosures).length === 0
-        )
+        if (alternatives.length === 0) {
+            setNotificationQueue((queue) =>
+                queue.map((item) =>
+                    item.routeId === route.id
+                        ? {...item, preview: {label: 'Keine Umfahrung verfügbar', coordinates: []}}
+                        : item
+                )
+            )
+            return
+        }
+
+        // Routen nach Anzahl betroffener Sperren bewerten, am wenigsten betroffene zuerst
+        const ranked = alternatives
+            .map((alt) => ({
+                alt,
+                affectedCount: getClosuresAffectingRoute(alt.coordinates, visibleClosures).length,
+            }))
+            .sort((a, b) => a.affectedCount - b.affectedCount)
+
+        const best = ranked[0]
+        const isFree = best.affectedCount === 0
 
         setNotificationQueue((queue) =>
             queue.map((item) =>
                 item.routeId === route.id
                     ? {
                         ...item,
-                        preview: freeAlternative
-                            ? {
-                                label: `Umfahrung (${freeAlternative.duration})`,
-                                coordinates: freeAlternative.coordinates,
-                            }
-                            : {label: 'Keine Umfahrung verfügbar', coordinates: []},
+                        preview: {
+                            label: isFree
+                                ? `Umfahrung (${best.alt.duration})`
+                                : `Schnellste Route (${best.alt.duration})`,
+                            coordinates: best.alt.coordinates,
+                        },
+                        isBlocked: !isFree,
                     }
                     : item
             )
@@ -271,10 +298,9 @@ const MapScreen = () => {
     }
 
 
-    const closureDocsForCheck = useMemo(
-        () => visibleClosures.map(toClosureDoc),
-        [visibleClosures]
-    )
+    const closureDocsForCheck = useMemo(() => {
+        return visibleClosures.map(toClosureDoc)
+    }, [visibleClosures])
 
     useRouteNotifications({
         routes: myRoutes,
@@ -289,15 +315,20 @@ const MapScreen = () => {
                         body,
                         preview: {
                             label: closure.alternativeRoute!.description ?? 'Umfahrung verfügbar',
-                            coordinates: closure.alternativeRoute!.coordinates.map((c) => ({
-                                latitude: c.lat,
-                                longitude: c.lng,
-                            })),
+                            coordinates: closure.alternativeRoute!.coordinates
                         },
                     },
                 ])
             } else {
-                setNotificationQueue((queue) => [...queue, {routeId: route.id, title, body, preview: null}])
+                setNotificationQueue((queue) => [
+                    ...queue,
+                    {
+                        routeId: route.id,
+                        title,
+                        body,
+                        preview: null
+                    }
+                ])
                 findAlternativeRoute(route)
             }
         },
@@ -665,6 +696,7 @@ const MapScreen = () => {
                 title={activeNotification?.title ?? ''}
                 body={activeNotification?.body ?? ''}
                 preview={activeNotification?.preview}
+                isBlocked={activeNotification?.isBlocked}
                 onConfirm={() => {
                     if (activeNotification?.preview?.coordinates?.length) {
                         setDisplayedAlternativeRoute(activeNotification.preview.coordinates)
