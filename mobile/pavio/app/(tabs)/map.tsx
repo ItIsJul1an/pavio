@@ -46,7 +46,8 @@ import {RouteInfo} from "../../shared/types/routeInfo";
 import {Theme} from "../../shared/theme/types";
 import {useRouteNotifications} from "../../hooks/useRouteClosureNotification";
 import {showInAppNotification} from "../../lib/notifications";
-import {ClosureDoc, UserRouteDoc} from '../../shared/utils/routeClosureCheck'
+
+import {ClosureDoc, UserRouteDoc, toClosureDoc} from '../../shared/utils/routeClosureCheck'
 
 import {auth, db} from "../../lib/firebase"
 import {collection, getDocs, query, where} from "firebase/firestore";
@@ -226,26 +227,6 @@ const MapScreen = () => {
         }, [])
     )
 
-
-// Adapter: Closure (App-Typ) -> ClosureDoc (für den Geo-Check)
-    function toClosureDoc(closure: Closure): ClosureDoc {
-        return {
-            latitude: closure.latitude,
-            longitude: closure.longitude,
-            geometryType: closure.geometryType === 'polygon' ? 'polygon' : undefined,
-            coordinates: closure.polygon?.map((p) => ({
-                latitude: p.latitude,
-                longitude: p.longitude
-            })),
-            source: closure.source,
-            alternativeRoute: closure.alternativeRoute
-                ? {
-                    coordinates: closure.alternativeRoute.coordinates,
-                    description: closure.alternativeRoute.description,
-                }
-                : undefined,
-        }
-    }
 
     // find alternative route
 

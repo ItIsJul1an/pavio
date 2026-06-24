@@ -13,7 +13,7 @@ import {de} from 'date-fns/locale'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
 
 import {Closure, ClosureType} from '../../shared/types/closure'
-import {fetchUpcomingClosuresPage} from '../../lib/collections/closures'
+import {fetchUpcomingClosuresPage, subscribeToClosures} from '../../lib/collections/closures'
 import type {QueryDocumentSnapshot} from 'firebase/firestore'
 import {Drawer} from "../../components/ui/drawer/drawer";
 import {RouteHazardDrawerContent} from "../../components/form/map/routeHazardDrawerContent";
@@ -25,8 +25,13 @@ import ScreenHeader from "../../components/ui/header/screenHeader";
 import ScreenWrapper from "../../components/ui/layout/screenWrapper";
 import {ScreenStateContainer} from "../../components/ui/state/screenStateContainer";
 import {CalendarDays, Clock3} from "lucide-react-native";
+import {useFocusEffect} from "@react-navigation/native"
+import {auth, db} from "../../lib/firebase"
+import {collection, getDocs, query, where} from "firebase/firestore"
+import {isRouteAffectedByClosure, toClosureDoc, UserRouteDoc} from "../../shared/utils/routeClosureCheck"
 
-type FilterType = 'all' | 'running' | 'routes' | 'construction'
+
+type FilterType = 'all' | 'running' | 'routes' | 'construction' |'future'
 
 const typeLabels: Record<ClosureType, string> = {
     construction: 'Baustelle',
@@ -69,12 +74,29 @@ const formatDuration = (startDate?: Date, endDate?: Date): string => {
     return `${days} Tag${days > 1 ? 'e' : ''}`
 }
 
+const isFuture = (c: Closure) =>
+    c.startDate ? c.startDate.getTime() > Date.now() : false
+
+const isRunning = (c: Closure) =>
+    c.startDate && c.endDate
+        ? c.startDate.getTime() <= Date.now() &&
+        c.endDate.getTime() >= Date.now()
+        : false
+
+const isConstruction = (c: Closure) =>
+    c.type === 'construction'
+
+const affectsRoute = (c: Closure, affectedIds: Set<string>) =>
+    affectedIds.has(c.id)
+
 interface GroupedClosures {
     month: string
     year: number
     monthIndex: number
     items: Closure[]
 }
+
+
 
 const groupClosuresByMonth = (closures: Closure[]): GroupedClosures[] => {
     // Filter out closures without startDate first
@@ -134,6 +156,7 @@ export default function Timeline() {
     const theme = useTheme()
     const styles = useThemedStyles(createStyles)
 
+
     const loadInitial = useCallback(async (isRefresh = false) => {
         try {
             setError(null)
@@ -181,24 +204,85 @@ export default function Timeline() {
         loadInitial(true)
     }, [loadInitial])
 
-    const filteredClosures = useMemo(() => {
-        if (activeFilter === 'all') return closures
-        if (activeFilter === 'construction')
-            return closures.filter((c) => c.type === 'construction')
 
-        return closures
-    }, [activeFilter, closures])
+
+
+    const filters: { key: FilterType; label: string }[] = [
+        {key: 'future', label: 'Zukünftige'},
+        {key: 'running', label: 'Laufende'},
+        {key: 'routes', label: 'Meine Routen'},
+        {key: 'construction', label: 'Baustellen'},
+    ]
+
+    const [myRoutes, setMyRoutes] = useState<(UserRouteDoc & { id: string })[]>([])
+
+    useFocusEffect(
+        useCallback(() => {
+            async function loadMyRoutes() {
+                const userId = auth.currentUser?.uid
+                if (!userId) return
+
+                const routesSnap = await getDocs(
+                    query(collection(db, 'user_routes'), where('userId', '==', userId))
+                )
+                setMyRoutes(
+                    routesSnap.docs.map((d) => ({id: d.id, ...(d.data() as UserRouteDoc)}))
+                )
+            }
+
+            loadMyRoutes()
+        }, [])
+    )
+
+    const [allClosures, setAllClosures] = useState<Closure[]>([])
+
+    useEffect(() => {
+        const unsubscribe = subscribeToClosures(
+            (data) => {
+                setAllClosures(data)
+                setIsLoading(false)
+            },
+            (error) => {
+                console.error('[Timeline] Fehler beim Laden aller Sperren:', error)
+                setError('Fehler beim Laden der Daten')
+                setIsLoading(false)
+            }
+        )
+        return unsubscribe
+    }, [])
+
+    const affectedClosureIds = useMemo(() => {
+        if (myRoutes.length === 0) return new Set<string>()
+
+        const ids = new Set<string>()
+        for (const closure of allClosures) {
+            const closureDoc = toClosureDoc(closure)
+            const isAffected = myRoutes.some((route) =>
+                isRouteAffectedByClosure(route, closureDoc)
+            )
+            if (isAffected) ids.add(closure.id)
+        }
+        return ids
+    }, [allClosures, myRoutes])
+
+    const filteredClosures = useMemo(() => {
+        return allClosures.filter((c) => {
+            if (activeFilter === 'running' && !isRunning(c)) return false
+            if (activeFilter === 'future' && !isFuture(c)) return false
+            if (activeFilter === 'construction' && !isConstruction(c)) return false
+            if (activeFilter === 'routes' && !affectedClosureIds.has(c.id)) return false
+
+            return true
+        })
+    }, [allClosures, activeFilter, affectedClosureIds])
+
 
     const groupedClosures = useMemo(() => {
         return groupClosuresByMonth(filteredClosures)
     }, [filteredClosures])
 
-    const filters: { key: FilterType; label: string }[] = [
-        {key: 'all', label: 'Alle Zukünftigen'},
-        {key: 'running', label: 'Laufende'},
-        {key: 'routes', label: 'Meine Routen'},
-        {key: 'construction', label: 'Baustellen'},
-    ]
+
+
 
     const renderClosureItem = useCallback((closure: Closure) => {
         const dayNumber = closure.startDate

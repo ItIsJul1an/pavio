@@ -30,7 +30,7 @@ export default function RouteCard({
                                       warningSubtext,
                                       onPressAlternative, // to show Alternative routes when a route is closed
                                       onPress, // short tap to edit the route
-                                      onLongPress // TODO: for delete dialog -> change later to swipe to delete
+                                      onLongPress
                                   }: RouteCardProps) {
 
     const theme = useTheme()

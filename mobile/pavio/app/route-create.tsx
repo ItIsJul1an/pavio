@@ -130,7 +130,6 @@ export default function CreateRouteScreen() {
             router.back()
         } catch (error) {
             console.error('[Route] Failed to save route', error)
-            // TODO: show error banner to the user instead of just logging
         } finally {
             setIsSaving(false)
         }

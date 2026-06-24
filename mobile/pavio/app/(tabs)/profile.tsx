@@ -13,6 +13,11 @@ import {Theme} from "../../shared/theme/types";
 import SettingsActionRow from "../../components/ui/layout/settingsActionRow";
 import {LogOut, Trash2} from "lucide-react-native";
 
+import {Alert} from "react-native";
+import {deleteUser} from "firebase/auth";
+import {collection, getDocs, query, where, deleteDoc, doc} from "firebase/firestore";
+import {db} from "../../lib/firebase";
+
 export default function Profile() {
     const [banner, setBanner] = useState({visible: false, title: '', body: ''});
 
@@ -31,8 +36,52 @@ export default function Profile() {
     }
 
     const handleDeleteAccount = () => {
-        // TODO: Bestätigungsdialog + Account-Löschung implementieren
+        Alert.alert(
+            'Account löschen',
+            'Möchtest du deinen Account wirklich unwiderruflich löschen? Alle gespeicherten Routen gehen dabei verloren.',
+            [
+                {text: 'Abbrechen', style: 'cancel'},
+                {text: 'Löschen', style: 'destructive', onPress: confirmDeleteAccount},
+            ]
+        )
     }
+
+    const confirmDeleteAccount = async () => {
+        const user = auth.currentUser
+        if (!user) return
+
+        try {
+            // 1. Eigene Routen aus Firestore löschen
+            const routesSnap = await getDocs(
+                query(collection(db, 'user_routes'), where('userId', '==', user.uid))
+            )
+            await Promise.all(
+                routesSnap.docs.map((d) => deleteDoc(doc(db, 'user_routes', d.id)))
+            )
+
+            // 2. Auth-User löschen
+            await deleteUser(user)
+
+            // 3. Lokale Daten leeren
+            await AsyncStorage.clear()
+
+            router.replace('/')
+        } catch (e: any) {
+            if (e.code === 'auth/requires-recent-login') {
+                Alert.alert(
+                    'Erneute Anmeldung erforderlich',
+                    'Aus Sicherheitsgründen musst du dich erneut anmelden, bevor du deinen Account löschen kannst.'
+                )
+                await signOut(auth)
+                router.replace('/')
+            } else {
+                console.error('Account löschen Fehler:', e)
+                Alert.alert('Fehler', 'Account konnte nicht gelöscht werden. Versuch es später erneut.')
+            }
+        }
+    }
+
+
 
     return (
         <ScreenWrapper>
@@ -49,15 +98,6 @@ export default function Profile() {
                         {email}
                     </AppText>
                 )}
-
-                <Pressable onPress={() => setBanner({
-                    visible: true,
-                    title: 'Baustelle auf deiner Route',
-                    body: 'Ab [Datum] ist ein Teil deiner Route: [Name] für [Zeit] gesperrt.',
-                })}>
-                    <AppText variant="body" color={theme.colors.text}>Test Notification</AppText>
-                </Pressable>
-
 
                 <AppText
                     variant="label"

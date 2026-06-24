@@ -1,5 +1,5 @@
 import * as turf from '@turf/turf';
-import {LatLng} from '../types/closure'
+import {Closure, LatLng} from '../types/closure'
 
 export interface RoutePoint {
     latitude: number;
@@ -116,4 +116,25 @@ export function getAffectedRoutes(
     return routes.filter((route) =>
         isRouteAffectedByClosure(route, closure, toleranceMeters)
     );
+}
+
+
+// Am Ende der Datei ergänzen (Adapter: Closure (App-Typ) -> ClosureDoc für den Geo-Check)
+export function toClosureDoc(closure: Closure): ClosureDoc {
+    return {
+        latitude: closure.latitude,
+        longitude: closure.longitude,
+        geometryType: closure.geometryType === 'polygon' ? 'polygon' : undefined,
+        coordinates: closure.polygon?.map((p) => ({
+            latitude: p.latitude,
+            longitude: p.longitude,
+        })),
+        source: closure.source,
+        alternativeRoute: closure.alternativeRoute
+            ? {
+                coordinates: closure.alternativeRoute.coordinates,
+                description: closure.alternativeRoute.description,
+            }
+            : undefined,
+    }
 }
