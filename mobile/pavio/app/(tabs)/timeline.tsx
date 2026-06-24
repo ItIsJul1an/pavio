@@ -6,7 +6,7 @@ import {
     TouchableOpacity,
     RefreshControl,
     ActivityIndicator,
-    Text,
+    Text, FlatList,
 } from 'react-native'
 import {format, differenceInDays, differenceInMonths} from 'date-fns'
 import {de} from 'date-fns/locale'
@@ -21,6 +21,10 @@ import {RouteInfo} from "../../shared/types/routeInfo";
 import {AnimatedDrawerContentSwitcher} from "../../components/form/map/animatedDrawerContentSwitcher";
 import {useTheme, useThemedStyles} from "../../shared/theme/themeProvider";
 import {Theme} from "../../shared/theme/types";
+import ScreenHeader from "../../components/ui/header/screenHeader";
+import ScreenWrapper from "../../components/ui/layout/screenWrapper";
+import {ScreenStateContainer} from "../../components/ui/state/screenStateContainer";
+import {CalendarDays, Clock3} from "lucide-react-native";
 
 type FilterType = 'all' | 'running' | 'routes' | 'construction'
 
@@ -196,163 +200,137 @@ export default function Timeline() {
         {key: 'construction', label: 'Baustellen'},
     ]
 
-    const renderContent = () => {
-        if (isLoading && !refreshing) {
-            return (
-                <View style={styles.loadingContainer}>
-                    <ActivityIndicator size="large" color="#0D0221"/>
-                    <Text style={styles.loadingText}>Lade Ereignisse...</Text>
-                </View>
-            )
-        }
+    const renderClosureItem = useCallback((closure: Closure) => {
+        const dayNumber = closure.startDate
+            ? format(closure.startDate, 'dd')
+            : '--'
+        const dotColor = typeColors[closure.type] || '#95A5A6'
 
-        if (error) {
-            return (
-                <View style={styles.errorContainer}>
-                    <Text style={styles.errorText}>{error}</Text>
-                    <TouchableOpacity style={styles.retryButton} onPress={onRefresh}>
-                        <Text style={styles.retryButtonText}>Erneut versuchen</Text>
+        return (
+            <View key={closure.id} style={styles.closureItem}>
+                <View style={styles.railColumn}>
+                    <View style={[styles.dayCircle, {backgroundColor: dotColor}]}>
+                        <Text style={styles.dayCircleText}>{dayNumber}.</Text>
+                    </View>
+                </View>
+
+                <View style={styles.cardContainer}>
+                    <TouchableOpacity style={styles.card}
+                                      activeOpacity={0.7}
+                                      onPress={() => setSelectedClosure(closure)}>
+                        <View style={[styles.cardColorBar, {backgroundColor: dotColor}]}/>
+
+                        <View style={styles.cardContent}>
+                            <View style={styles.cardHeader}>
+                                <Text style={styles.typeLabel}>
+                                    {typeLabels[closure.type]}
+                                </Text>
+
+                                <View style={styles.durationBadge}>
+                                    <Clock3 size={12}
+                                            color={theme.colors.textSecondary}
+                                            strokeWidth={2.4}/>
+
+                                    <Text style={styles.durationText}>
+                                        {formatDuration(closure.startDate, closure.endDate)}
+                                    </Text>
+                                </View>
+                            </View>
+
+                            <Text style={styles.cardTitle}>{closure.title}</Text>
+                            <Text style={styles.cardDescription} numberOfLines={2}>
+                                {closure.description}
+                            </Text>
+                        </View>
                     </TouchableOpacity>
                 </View>
-            )
-        }
-
-        if (groupedClosures.length === 0) {
-            return (
-                <View style={styles.emptyState}>
-                    <Text style={styles.emptyText}>
-                        Keine bevorstehenden Ereignisse.
-                    </Text>
-                </View>
-            )
-        }
-
-        return groupedClosures.map((group) => (
-            <View key={`${group.year}-${group.monthIndex}`} style={styles.monthSection}>
-                <Text style={styles.monthLabel}>{group.month} {group.year}</Text>
-
-                <View style={styles.timelineContainer}>
-                    <View style={styles.timelineLine}/>
-
-                    {
-                        group.items.map((closure) => {
-                            const dayNumber = closure.startDate
-                                ? format(closure.startDate, 'dd')
-                                : '--'
-                            const dotColor = typeColors[closure.type] || '#95A5A6'
-
-                            return (
-                                <View key={closure.id} style={styles.closureItem}>
-                                    <View style={styles.railColumn}>
-                                        <View style={[styles.dayCircle, {backgroundColor: dotColor}]}>
-                                            <Text style={styles.dayCircleText}>{dayNumber}.</Text>
-                                        </View>
-                                    </View>
-
-                                    <View style={styles.cardContainer}>
-                                        <TouchableOpacity style={styles.card}
-                                                          activeOpacity={0.7}
-                                                          onPress={() => setSelectedClosure(closure)}>
-                                            <View style={[styles.cardColorBar, {backgroundColor: dotColor}]}/>
-
-                                            <View style={styles.cardContent}>
-                                                <View style={styles.cardHeader}>
-                                                    <Text style={styles.typeLabel}>
-                                                        {typeLabels[closure.type]}
-                                                    </Text>
-
-                                                    <View style={styles.durationBadge}>
-                                                        <Text style={styles.durationText}>
-                                                            {formatDuration(closure.startDate, closure.endDate)}
-                                                        </Text>
-                                                    </View>
-                                                </View>
-
-                                                <Text style={styles.cardTitle}>{closure.title}</Text>
-                                                <Text style={styles.cardDescription} numberOfLines={2}>
-                                                    {closure.description}
-                                                </Text>
-                                            </View>
-                                        </TouchableOpacity>
-                                    </View>
-                                </View>
-                            )
-                        })
-                    }
-                </View>
             </View>
-        ))
-    }
+        )
+    }, [styles, theme.colors.textSecondary])
+
+    const renderMonthSection = useCallback(({item}: { item: GroupedClosures }) => (
+        <View style={styles.monthSection}>
+            <Text style={styles.monthLabel}>{item.month} {item.year}</Text>
+
+            <View style={styles.timelineContainer}>
+                <View style={styles.timelineLine}/>
+
+                {item.items.map(renderClosureItem)}
+            </View>
+        </View>
+    ), [renderClosureItem, styles])
+
+    const renderListFooter = useCallback(() => {
+        if (isLoading || error || !hasMore) return null
+
+        return (
+            <TouchableOpacity style={styles.loadMoreButton}
+                              onPress={loadMore}
+                              disabled={isLoadingMore}
+                              activeOpacity={0.7}>
+                {
+                    isLoadingMore
+                        ? <ActivityIndicator size="small" color="#0D0221"/>
+                        : <Text style={styles.loadMoreText}>Mehr laden</Text>
+                }
+            </TouchableOpacity>
+        )
+    }, [error, hasMore, isLoading, isLoadingMore, loadMore, styles])
 
     return (
-        <View style={[styles.screen, {paddingTop: insets.top}]}>
-            <ScrollView
-                style={styles.container}
-                contentContainerStyle={styles.scrollContent}
-                showsVerticalScrollIndicator={false}
-                refreshControl={
-                    <RefreshControl
-                        refreshing={refreshing}
-                        onRefresh={onRefresh}
-                        tintColor="#0D0221"
-                    />
-                }
-            >
-                {/* Header */}
-                <View style={styles.header}>
-                    <Text style={styles.heading}>Was kommt auf{'\n'}dich zu?</Text>
-                    <Text style={styles.subtitle}>
-                        Vorschau: Nächste 6 Monate im Umkreis von 20km
-                    </Text>
-                </View>
+        <ScreenWrapper>
+            {/* Header */}
+            <ScreenHeader title="Was kommt auf dich zu?"/>
 
-                {/* Filter Buttons */}
-                <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.filterContainer}
-                >
-                    {filters.map((filter) => (
-                        <TouchableOpacity
-                            key={filter.key}
-                            style={[
-                                styles.filterButton,
-                                activeFilter === filter.key && styles.filterButtonActive,
-                            ]}
-                            onPress={() => setActiveFilter(filter.key)}
-                            activeOpacity={0.7}
-                        >
-                            <Text
-                                style={[
-                                    styles.filterText,
-                                    activeFilter === filter.key && styles.filterTextActive,
-                                ]}
-                            >
+            {/* Filter Buttons */}
+            <ScrollView horizontal
+                        style={styles.filterScroll}
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={styles.filterContainer}>
+                {
+                    filters.map((filter) => (
+                        <TouchableOpacity key={filter.key}
+                                          style={[
+                                              styles.filterButton,
+                                              activeFilter === filter.key && styles.filterButtonActive,
+                                          ]}
+                                          onPress={() => setActiveFilter(filter.key)}
+                                          activeOpacity={0.7}>
+
+                            <Text style={[
+                                styles.filterText,
+                                activeFilter === filter.key && styles.filterTextActive,
+                            ]}>
                                 {filter.label}
                             </Text>
                         </TouchableOpacity>
-                    ))}
-                </ScrollView>
-
-                {/* Timeline Content */}
-                {renderContent()}
-
-                {/* Load More controls */}
-                {
-                    !error && hasMore && (
-                        <TouchableOpacity style={styles.loadMoreButton}
-                                          onPress={loadMore}
-                                          disabled={isLoadingMore}
-                                          activeOpacity={0.7}>
-                            {
-                                isLoadingMore
-                                    ? <ActivityIndicator size="small" color="#0D0221"/>
-                                    : <Text style={styles.loadMoreText}>Mehr laden</Text>
-                            }
-                        </TouchableOpacity>
-                    )
+                    ))
                 }
             </ScrollView>
+
+            <ScreenStateContainer loading={isLoading && !refreshing}
+                                  error={error}
+                                  empty={groupedClosures.length === 0}
+                                  loadingTitle="Ereignisse werden geladen"
+                                  loadingDescription="Wir suchen kommende Sperren, Baustellen und Veranstaltungen..."
+                                  emptyTitle="Keine bevorstehenden oder laufenden Ereignisse"
+                                  emptyDescription="Für diesen Filter wurden aktuell keine zukünftigen Sperren oder Ereignisse gefunden."
+                                  emptyIcon={CalendarDays}
+                                  retryAction={{
+                                      label: 'Erneut versuchen',
+                                      onPress: onRefresh,
+                                  }}
+                                  fullHeight={false}>
+
+                <FlatList data={groupedClosures}
+                          keyExtractor={(item) => `${item.year}-${item.monthIndex}`}
+                          renderItem={renderMonthSection}
+                          contentContainerStyle={styles.scrollContent}
+                          showsVerticalScrollIndicator={false}
+                          refreshing={refreshing}
+                          onRefresh={onRefresh}
+                          ListFooterComponent={renderListFooter}/>
+            </ScreenStateContainer>
 
             {
                 selectedClosure !== null && (
@@ -369,232 +347,238 @@ export default function Timeline() {
                     </Drawer>
                 )
             }
-        </View>
+        </ScreenWrapper>
     )
 }
 
 const createStyles = (theme: Theme) =>
     StyleSheet.create({
-    screen: {
-        flex: 1,
-        backgroundColor: theme.colors.background,
-    },
-    container: {
-        flex: 1,
-    },
-    scrollContent: {
-        paddingHorizontal: 16,
-        paddingBottom: 32,
-    },
-    header: {
-        paddingTop: 24,
-        paddingBottom: 16,
-    },
-    heading: {
-        fontSize: 28,
-        fontWeight: '700',
-        color: theme.colors.text,
-    },
-    subtitle: {
-        marginTop: 4,
-        fontSize: 15,
-        color: theme.colors.textSecondary,
-        lineHeight: 20,
-    },
-    filterContainer: {
-        flexDirection: 'row',
-        gap: 8,
-        marginBottom: 24,
-    },
-    filterButton: {
-        paddingHorizontal: 16,
-        paddingVertical: 10,
-        borderRadius: 999,
-        backgroundColor: theme.colors.background,
-        borderWidth: 1,
-        borderColor: theme.colors.border,
-    },
-    filterButtonActive: {
-        backgroundColor: theme.colors.accentSoftBg,
-        borderColor: theme.colors.tertiaryAction,
-    },
-    filterText: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: theme.colors.text,
-    },
-    filterTextActive: {
-        color: theme.colors.text
-    },
-    monthSection: {
-        marginBottom: 24,
-    },
-    monthLabel: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: theme.colors.textSecondary,
-        letterSpacing: 1.5,
-        marginBottom: 12,
-        marginLeft: 56,
-    },
-    timelineContainer: {
-        position: 'relative',
-    },
-    timelineLine: {
-        position: 'absolute',
-        left: 21,
-        top: 8,
-        bottom: 8,
-        width: 2,
-        backgroundColor: theme.colors.textSecondary,
-        borderRadius: 1,
-    },
-    closureItem: {
-        flexDirection: 'row',
-        marginBottom: 16,
-        alignItems: 'flex-start',
-        gap: 12,
-    },
-    railColumn: {
-        width: 44,
-        alignItems: 'center',
-        paddingTop: 6,
-    },
-    dayCircle: {
-        width: 30,
-        height: 30,
-        borderRadius: 20,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 2,
-        borderColor: theme.colors.border,
-        zIndex: 1,
-    },
-    dayCircleText: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: theme.colors.text,
-    },
-    cardContainer: {
-        flex: 1,
-    },
-    card: {
-        backgroundColor: theme.colors.background,
-        borderRadius: 14,
-        flexDirection: 'row',
-        overflow: 'hidden',
-        borderWidth: 1,
-        borderColor: theme.colors.border,
-        shadowColor: '#000',
-        shadowOffset: {
-            width: 0,
-            height: 2
+        container: {
+            flex: 1,
         },
-        shadowOpacity: 0.04,
-        shadowRadius: 8,
-        elevation: 2,
-    },
-    cardColorBar: {
-        width: 4,
-    },
-    cardContent: {
-        flex: 1,
-        padding: 14,
-    },
-    cardHeader: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'flex-start',
-        marginBottom: 6,
-    },
-    typeLabel: {
-        fontSize: 12,
-        fontWeight: '500',
-        color: theme.colors.textSecondary,
-    },
-    durationBadge: {
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: 8,
-        backgroundColor: theme.colors.background,
-        borderColor: theme.colors.border,
-        borderWidth: 1
-    },
-    durationText: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: theme.colors.text,
-    },
-    cardTitle: {
-        fontSize: 16,
-        fontWeight: '700',
-        color: theme.colors.text,
-        marginBottom: 4,
-    },
-    cardDescription: {
-        fontSize: 14,
-        color: theme.colors.textSecondary,
-        lineHeight: 20,
-    },
-    emptyState: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: 64,
-    },
-    emptyText: {
-        fontSize: 15,
-        color: theme.colors.textSecondary,
-        textAlign: 'center',
-    },
-    loadingContainer: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: 64,
-    },
-    loadingText: {
-        marginTop: 12,
-        fontSize: 15,
-        color: theme.colors.text,
-    },
-    errorContainer: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: 64,
-        paddingHorizontal: 16,
-    },
-    errorText: {
-        fontSize: 15,
-        color: theme.colors.error,
-        textAlign: 'center',
-        marginBottom: 12,
-    },
-    retryButton: {
-        paddingHorizontal: 16,
-        paddingVertical: 8,
-        borderRadius: 14,
-        backgroundColor: theme.colors.background,
-    },
-    retryButtonText: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: theme.colors.text,
-    },
-    loadMoreButton: {
-        alignSelf: 'center',
-        marginTop: 8,
-        paddingHorizontal: 24,
-        paddingVertical: 12,
-        borderRadius: 999,
-        backgroundColor: theme.colors.background,
-        borderWidth: 1,
-        borderColor: theme.colors.border,
-        minWidth: 140,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    loadMoreText: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: theme.colors.text,
-    },
-})
+        scrollContent: {
+            paddingHorizontal: 16,
+            paddingBottom: 32,
+        },
+        header: {
+            paddingTop: 24,
+            paddingBottom: 16,
+        },
+        heading: {
+            fontSize: 28,
+            fontWeight: '700',
+            color: theme.colors.text,
+        },
+        subtitle: {
+            marginTop: 4,
+            fontSize: 15,
+            color: theme.colors.textSecondary,
+            lineHeight: 20,
+        },
+        filterScroll: {
+            flexGrow: 0,
+            flexShrink: 0,
+            height: 44,
+            maxHeight: 44,
+            marginBottom: 24,
+        },
+        filterContainer: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+        },
+        filterButton: {
+            paddingHorizontal: 16,
+            paddingVertical: 10,
+            borderRadius: 999,
+            backgroundColor: theme.colors.background,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+        },
+        filterButtonActive: {
+            backgroundColor: theme.colors.accentSoftBg,
+            borderColor: theme.colors.tertiaryAction,
+        },
+        filterText: {
+            fontSize: 14,
+            fontWeight: '600',
+            color: theme.colors.text,
+        },
+        filterTextActive: {
+            color: theme.colors.text
+        },
+        monthSection: {
+            marginBottom: 24,
+        },
+        monthLabel: {
+            fontSize: 12,
+            fontWeight: '700',
+            color: theme.colors.textSecondary,
+            letterSpacing: 1.5,
+            marginBottom: 12,
+            marginLeft: 56,
+        },
+        timelineContainer: {
+            position: 'relative',
+        },
+        timelineLine: {
+            position: 'absolute',
+            left: 21,
+            top: 8,
+            bottom: 8,
+            width: 2,
+            backgroundColor: theme.colors.textSecondary,
+            borderRadius: 1,
+        },
+        closureItem: {
+            flexDirection: 'row',
+            marginBottom: 16,
+            alignItems: 'flex-start',
+            gap: 12,
+        },
+        railColumn: {
+            width: 44,
+            alignItems: 'center',
+            paddingTop: 6,
+        },
+        dayCircle: {
+            width: 30,
+            height: 30,
+            borderRadius: 20,
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderWidth: 2,
+            borderColor: theme.colors.border,
+            zIndex: 1,
+        },
+        dayCircleText: {
+            fontSize: 12,
+            fontWeight: '700',
+            color: theme.colors.text,
+        },
+        cardContainer: {
+            flex: 1,
+        },
+        card: {
+            backgroundColor: theme.colors.background,
+            borderRadius: 14,
+            flexDirection: 'row',
+            overflow: 'hidden',
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+            shadowColor: '#000',
+            shadowOffset: {
+                width: 0,
+                height: 2
+            },
+            shadowOpacity: 0.04,
+            shadowRadius: 8,
+            elevation: 2,
+        },
+        cardColorBar: {
+            width: 4,
+        },
+        cardContent: {
+            flex: 1,
+            padding: 14,
+        },
+        cardHeader: {
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'flex-start',
+            marginBottom: 6,
+        },
+        typeLabel: {
+            fontSize: 13,
+            fontWeight: '500',
+            color: theme.colors.textSecondary,
+        },
+        durationBadge: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 4,
+            paddingHorizontal: 10,
+            paddingVertical: 4,
+            borderRadius: 8,
+            backgroundColor: theme.colors.background,
+            borderColor: theme.colors.border,
+            borderWidth: 1
+        },
+        durationText: {
+            fontSize: 12,
+            fontWeight: '600',
+            color: theme.colors.text,
+        },
+        cardTitle: {
+            fontSize: 16,
+            fontWeight: '700',
+            color: theme.colors.text,
+            marginBottom: 4,
+        },
+        cardDescription: {
+            fontSize: 14,
+            color: theme.colors.textSecondary,
+            lineHeight: 20,
+        },
+        emptyState: {
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingVertical: 64,
+        },
+        emptyText: {
+            fontSize: 15,
+            color: theme.colors.textSecondary,
+            textAlign: 'center',
+        },
+        loadingContainer: {
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingVertical: 64,
+        },
+        loadingText: {
+            marginTop: 12,
+            fontSize: 15,
+            color: theme.colors.text,
+        },
+        errorContainer: {
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingVertical: 64,
+            paddingHorizontal: 16,
+        },
+        errorText: {
+            fontSize: 15,
+            color: theme.colors.error,
+            textAlign: 'center',
+            marginBottom: 12,
+        },
+        retryButton: {
+            paddingHorizontal: 16,
+            paddingVertical: 8,
+            borderRadius: 14,
+            backgroundColor: theme.colors.background,
+        },
+        retryButtonText: {
+            fontSize: 14,
+            fontWeight: '600',
+            color: theme.colors.text,
+        },
+        loadMoreButton: {
+            alignSelf: 'center',
+            marginTop: 8,
+            paddingHorizontal: 24,
+            paddingVertical: 12,
+            borderRadius: 999,
+            backgroundColor: theme.colors.background,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+            minWidth: 140,
+            alignItems: 'center',
+            justifyContent: 'center',
+        },
+        loadMoreText: {
+            fontSize: 14,
+            fontWeight: '700',
+            color: theme.colors.text,
+        },
+    })
