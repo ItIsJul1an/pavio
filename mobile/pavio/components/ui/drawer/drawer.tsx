@@ -453,12 +453,12 @@ export const Drawer = forwardRef<DrawerRef, DrawerProps>(
             })
         }, [translateY, snapPointsInPixels, hiddenY, showBackdrop, backdropOpacity])
 
-        // Don't render if not visible
-        if (!isVisible) return null
-
         //theme
         const theme = useTheme()
         const styles = useThemedStyles(createStyles)
+
+        // Don't render if not visible
+        if (!isVisible) return null
 
         return (
             <View style={StyleSheet.absoluteFill} pointerEvents='box-none'>
@@ -501,45 +501,45 @@ Drawer.displayName = 'Drawer'
 
 const createStyles = (theme: Theme) =>
     StyleSheet.create({
-    backdrop: {
-        ...StyleSheet.absoluteFillObject,
-        backgroundColor: theme.colors.background,
-    },
-    drawer: {
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        height: SCREEN_HEIGHT,
-        backgroundColor: theme.colors.background,
-        borderTopLeftRadius: 34,
-        borderTopRightRadius: 34,
-        shadowColor: '#000000',
-        shadowOpacity: 0.15,
-        shadowRadius: 20,
-        shadowOffset: {width: 0, height: -8},
-        elevation: 10,
-    },
-    headerArea: {
-        paddingTop: 18,
-        paddingBottom: 14,
-        alignItems: 'center',
-    },
-    handle: {
-        width: 48,
-        height: 5,
-        borderRadius: 2.5,
-        backgroundColor: theme.colors.accentSoftBg,
-        marginBottom: 8,
-    },
-    contentArea: {
-        flex: 1,
-        overflow: 'hidden',
-    },
-    scrollView: {
-        flex: 1,
-    },
-    scrollContent: {
-        flexGrow: 1,
-    },
-})
+        backdrop: {
+            ...StyleSheet.absoluteFillObject,
+            backgroundColor: theme.colors.background,
+        },
+        drawer: {
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            height: SCREEN_HEIGHT,
+            backgroundColor: theme.colors.background,
+            borderTopLeftRadius: 34,
+            borderTopRightRadius: 34,
+            shadowColor: '#000000',
+            shadowOpacity: 0.15,
+            shadowRadius: 20,
+            shadowOffset: {width: 0, height: -8},
+            elevation: 10,
+        },
+        headerArea: {
+            paddingTop: 18,
+            paddingBottom: 14,
+            alignItems: 'center',
+        },
+        handle: {
+            width: 48,
+            height: 5,
+            borderRadius: 2.5,
+            backgroundColor: theme.colors.accentSoftBg,
+            marginBottom: 8,
+        },
+        contentArea: {
+            flex: 1,
+            overflow: 'hidden',
+        },
+        scrollView: {
+            flex: 1,
+        },
+        scrollContent: {
+            flexGrow: 1,
+        },
+    })
