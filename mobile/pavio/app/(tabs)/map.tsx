@@ -48,9 +48,12 @@ import {useRouteNotifications} from "../../hooks/useRouteClosureNotification";
 import {showInAppNotification} from "../../lib/notifications";
 import {ClosureDoc, UserRouteDoc} from '../../shared/utils/routeClosureCheck'
 
-import { auth, db } from "../../lib/firebase"
+import {auth, db} from "../../lib/firebase"
 import {collection, getDocs, query, where} from "firebase/firestore";
 import NotificationModal from "../../components/ui/banner/notificationBanner";
+import {googlePlacesService} from "../../lib/googlePlacesService";
+import {getClosuresAffectingRoute} from "../../shared/utils/routeHazards";
+import {useFocusEffect} from "@react-navigation/native";
 
 // Radius für "in der Nähe" in Metern
 const NEARBY_RADIUS_METERS = 2_000
@@ -108,7 +111,21 @@ const MapScreen = () => {
     const [selectedClosure, setSelectedClosure] = useState<Closure | null>(null)
     const [closures, setClosures] = useState<Closure[]>([])
 
-    const [notification, setNotification] = useState<{ title: string; body: string } | null>(null)
+
+    const [displayedAlternativeRoute, setDisplayedAlternativeRoute] = useState<
+        { latitude: number; longitude: number }[] | null
+    >(null)
+
+    type RouteNotification = {
+        routeId: string
+        title: string
+        body: string
+        preview?: { label: string; coordinates: { latitude: number; longitude: number }[] } | null
+    }
+
+    const [notificationQueue, setNotificationQueue] = useState<RouteNotification[]>([])
+    const activeNotification = notificationQueue[0] ?? null
+
 
     const {region: userRegion, permissionDenied, loading: locationLoading, retryPermission} = useUserLocation()
 
@@ -160,21 +177,24 @@ const MapScreen = () => {
     // gespeicherte Routen des Users laden
     const [myRoutes, setMyRoutes] = useState<(UserRouteDoc & { id: string })[]>([])
 
-    useEffect(() => {
-        async function loadMyRoutes() {
-            const userId = auth.currentUser?.uid
-            if (!userId) return
+    useFocusEffect(
+        useCallback(() => {
+            async function loadMyRoutes() {
+                const userId = auth.currentUser?.uid
+                if (!userId) return
 
-            const routesSnap = await getDocs(
-                query(collection(db, 'user_routes'), where('userId', '==', userId))
-            )
-            setMyRoutes(
-                routesSnap.docs.map((d) => ({id: d.id, ...(d.data() as UserRouteDoc)}))
-            )
-        }
+                const routesSnap = await getDocs(
+                    query(collection(db, 'user_routes'), where('userId', '==', userId))
+                )
+                setMyRoutes(
+                    routesSnap.docs.map((d) => ({id: d.id, ...(d.data() as UserRouteDoc)}))
+                )
+            }
 
-        loadMyRoutes()
-    }, [])
+            loadMyRoutes()
+        }, [])
+    )
+
 
 // Adapter: Closure (App-Typ) -> ClosureDoc (für den Geo-Check)
     function toClosureDoc(closure: Closure): ClosureDoc {
@@ -182,10 +202,44 @@ const MapScreen = () => {
             latitude: closure.latitude,
             longitude: closure.longitude,
             geometryType: closure.geometryType === 'polygon' ? 'polygon' : undefined,
-            coordinates: closure.polygon?.map((p) => ({ lat: p.latitude, lng: p.longitude })),
+            coordinates: closure.polygon?.map((p) => ({lat: p.latitude, lng: p.longitude})),
             source: closure.source,
         }
     }
+
+    // find alternative route
+
+    async function findAlternativeRoute(route: UserRouteDoc & { id: string }) {
+        if (!route.origin || !route.destination) return
+
+        const alternatives = await googlePlacesService.getDirectionsAlternatives(
+            {latitude: route.origin.latitude, longitude: route.origin.longitude},
+            {latitude: route.destination.latitude, longitude: route.destination.longitude}
+        )
+
+        // NUR eine wirklich freie Route zählt - "am wenigsten betroffen" reicht nicht,
+        // sonst zeigen wir eine Route, die selbst noch eine Sperre enthält
+        const freeAlternative = alternatives.find(
+            (alt) => getClosuresAffectingRoute(alt.coordinates, visibleClosures).length === 0
+        )
+
+        setNotificationQueue((queue) =>
+            queue.map((item) =>
+                item.routeId === route.id
+                    ? {
+                        ...item,
+                        preview: freeAlternative
+                            ? {
+                                label: `Umfahrung (${freeAlternative.duration})`,
+                                coordinates: freeAlternative.coordinates,
+                            }
+                            : {label: 'Keine Umfahrung verfügbar', coordinates: []},
+                    }
+                    : item
+            )
+        )
+    }
+
 
     const closureDocsForCheck = useMemo(
         () => visibleClosures.map(toClosureDoc),
@@ -195,8 +249,27 @@ const MapScreen = () => {
     useRouteNotifications({
         routes: myRoutes,
         closures: closureDocsForCheck,
-        onNotify: (route, title, body) => {
-            setNotification({ title, body })
+        onNotify: (route, closure, title, body) => {
+            if (closure.alternativeRoute?.coordinates?.length) {
+                setNotificationQueue((queue) => [
+                    ...queue,
+                    {
+                        routeId: route.id,
+                        title,
+                        body,
+                        preview: {
+                            label: closure.alternativeRoute!.description ?? 'Umfahrung verfügbar',
+                            coordinates: closure.alternativeRoute!.coordinates.map((c) => ({
+                                latitude: c.lat,
+                                longitude: c.lng,
+                            })),
+                        },
+                    },
+                ])
+            } else {
+                setNotificationQueue((queue) => [...queue, {routeId: route.id, title, body, preview: null}])
+                findAlternativeRoute(route)
+            }
         },
     })
 
@@ -234,6 +307,15 @@ const MapScreen = () => {
             mapRef.current?.animateToRegion(userRegion, 500)
         }
     }, [locationLoading, userRegion])
+
+    useEffect(() => {
+        if (displayedAlternativeRoute && displayedAlternativeRoute.length > 0) {
+            mapRef.current?.fitToCoordinates(displayedAlternativeRoute, {
+                edgePadding: { top: 200, right: 50, bottom: 200, left: 50 },
+                animated: true,
+            })
+        }
+    }, [displayedAlternativeRoute])
 
     // Combined handler for opening overlay
     const handleOpenOverlay = () => {
@@ -436,6 +518,18 @@ const MapScreen = () => {
                         />
                     )
                 }
+
+                {/* Angezeigte Alternativroute (aus Notification "Alternative ansehen") */}
+                {
+                    displayedAlternativeRoute && displayedAlternativeRoute.length > 0 && (
+                        <Polyline
+                            coordinates={displayedAlternativeRoute}
+                            strokeColor={theme.colors.success}
+                            strokeWidth={5}
+                            lineDashPattern={[4, 4]}
+                        />
+                    )
+                }
             </ClusteredMapView>
 
             {/* Nearby Closures Badge */}
@@ -536,14 +630,17 @@ const MapScreen = () => {
             <LocationPermissionModal visible={permissionDenied} onRetry={retryPermission}/>
 
             <NotificationModal
-                visible={!!notification}
-                title={notification?.title ?? ''}
-                body={notification?.body ?? ''}
+                visible={!!activeNotification}
+                title={activeNotification?.title ?? ''}
+                body={activeNotification?.body ?? ''}
+                preview={activeNotification?.preview}
                 onConfirm={() => {
-                    setNotification(null)
-                    // hier später: zur Alternative/Map navigieren
+                    if (activeNotification?.preview?.coordinates?.length) {
+                        setDisplayedAlternativeRoute(activeNotification.preview.coordinates)
+                    }
+                    setNotificationQueue((q) => q.slice(1))
                 }}
-                onDismiss={() => setNotification(null)}
+                onDismiss={() => setNotificationQueue((q) => q.slice(1))}
             />
         </View>
     )

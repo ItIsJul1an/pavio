@@ -19,8 +19,11 @@ export interface ClosureDoc {
     coordinates?: LatLng[]; // nur bei polygon-Sperren (Gemeinde-Dashboard) vorhanden
     source?: string;
     title?: string;
-    // alternativeRoute wird hier bewusst ignoriert -
-    // die ist nur für die Anzeige der Umfahrung relevant, nicht für die Intersection-Prüfung
+
+    alternativeRoute?: {
+        coordinates: LatLng[];
+        description?: string;
+    };
 }
 
 export interface UserRouteDoc {
@@ -31,6 +34,8 @@ export interface UserRouteDoc {
         minLng: number;
         maxLng: number;
     };
+    origin?: { latitude: number; longitude: number; label?: string };
+    destination?: { latitude: number; longitude: number; label?: string };
 }
 
 const DEFAULT_TOLERANCE_METERS = 150;

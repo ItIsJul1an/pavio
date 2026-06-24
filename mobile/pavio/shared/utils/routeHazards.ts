@@ -2,7 +2,7 @@ import type {LatLng} from 'react-native-maps'
 import type {Closure} from '../types/closure'
 
 const EARTH_RADIUS_METERS = 6371000
-const DEFAULT_ROUTE_HAZARD_RADIUS_METERS = 120
+const DEFAULT_ROUTE_HAZARD_RADIUS_METERS = 50
 
 const toRadians = (value: number) => value * Math.PI / 180
 

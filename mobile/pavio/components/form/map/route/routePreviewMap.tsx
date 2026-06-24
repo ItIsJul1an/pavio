@@ -10,6 +10,7 @@ interface Coordinate {
     longitude: number
 }
 
+
 interface RoutePreviewMapProps {
     coordinates: Coordinate[] | null
     startCoordinate?: Coordinate
@@ -78,6 +79,7 @@ export default function RoutePreviewMap({
 
 const styles = StyleSheet.create({
     container: {
+        width: '100%',
         height: 140,
         borderRadius: 16,
         overflow: 'hidden', // clips the map to rounded corners

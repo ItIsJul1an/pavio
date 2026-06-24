@@ -214,6 +214,61 @@ class GooglePlacesService {
             return null
         }
     }
+
+    // get alternative routes when a closure takes place on a user route
+
+    async getDirectionsAlternatives(
+        origin: LatLng | string,
+        destination: LatLng | string,
+        options: { mode?: 'driving' | 'walking' | 'bicycling' | 'transit'; language?: string } = {}
+    ): Promise<RouteInfo[]> {
+        if (!this.isConfigured) {
+            console.error('[GooglePlacesService] API key not configured')
+            return []
+        }
+
+        const {mode = 'driving', language = 'de'} = options
+
+        const originParam = typeof origin === 'string'
+            ? encodeURIComponent(origin)
+            : `${origin.latitude},${origin.longitude}`
+
+        const destinationParam = typeof destination === 'string'
+            ? encodeURIComponent(destination)
+            : `${destination.latitude},${destination.longitude}`
+
+        try {
+            const url = `${DIRECTIONS_URL}?origin=${originParam}&destination=${destinationParam}&mode=${mode}&language=${language}&alternatives=true&key=${this.apiKey}`
+
+            console.log('[GooglePlacesService] Fetching alternative directions...')
+
+            const response = await fetch(url)
+            const data: DirectionsResponse = await response.json()
+
+            if (data.status === 'OK' && data.routes && data.routes?.length > 0) {
+                console.log('Anzahl Routen von Google:', data.routes.length)
+                return data.routes.map((route) => {
+                    const leg = route.legs[0]
+                    const coordinates = this.decodePolyline(route.overview_polyline.points)
+
+                    return {
+                        coordinates,
+                        distance: leg.distance.text,
+                        duration: leg.duration.text,
+                        startAddress: leg.start_address,
+                        endAddress: leg.end_address,
+                    }
+                })
+            }
+
+            console.error('[GooglePlacesService] Directions failed:', data.status)
+            return []
+        } catch (error) {
+            console.error('[GooglePlacesService] Error fetching alternatives:', error)
+            return []
+        }
+    }
+
 }
 
 export const googlePlacesService = new GooglePlacesService(GOOGLE_PLACES_API_KEY)
