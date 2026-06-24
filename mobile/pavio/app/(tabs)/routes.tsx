@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from "react";
-import {FlatList, View, Text, ActivityIndicator, StyleSheet, Alert} from "react-native";
+import {FlatList, StyleSheet, Alert} from "react-native";
 import {useLocalSearchParams, useRouter} from "expo-router";
 import {useFocusEffect} from "@react-navigation/native";
 import {listenToRoute} from "../../lib/notifications";
@@ -10,6 +10,8 @@ import ScreenWrapper from "../../components/ui/layout/screenWrapper";
 import ScreenHeader from "../../components/ui/header/screenHeader";
 import RouteCard from "../../components/ui/layout/routeCard";
 import type {UserRoute} from "../../shared/types/user_route";
+import {ScreenStateContainer} from "../../components/ui/state/screenStateContainer";
+import {NavigationIcon} from "lucide-react-native";
 
 type BannerState = { visible: boolean; title: string; body: string };
 
@@ -19,6 +21,7 @@ export default function Routes() {
     const [banner, setBanner] = useState<BannerState>({visible: false, title: '', body: ''});
     const [routes, setRoutes] = useState<UserRoute[]>([]);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
 
     // Notification banner for a single route - unrelated to the list below
     useEffect(() => {
@@ -43,9 +46,16 @@ export default function Routes() {
         }
 
         setLoading(true);
-        const fetched = await getUserRoutes(userId);
-        setRoutes(fetched);
-        setLoading(false);
+        setError(null);
+
+        try {
+            const fetched = await getUserRoutes(userId);
+            setRoutes(fetched);
+        } catch (err) {
+            setError('Deine Routen konnten nicht geladen werden.');
+        } finally {
+            setLoading(false);
+        }
     }, []);
 
     // Reload every time this screen comes into focus
@@ -83,39 +93,44 @@ export default function Routes() {
             <NotificationBanner {...banner} onConfirm={() => setBanner(b => ({...b, visible: false}))}
                                 onDismiss={() => setBanner(b => ({...b, visible: false}))}/>
 
-            <ScreenHeader title="Meine Routen"   onPressAction={handleAddRoute} />
+            <ScreenHeader title="Meine Routen" onPressAction={handleAddRoute}/>
 
-            {loading ? (
-                <View style={styles.loadingContainer}>
-                    <ActivityIndicator size="large" color="#0D0221" />
-                </View>
-            ) : routes.length === 0 ? (
-                <View style={styles.emptyContainer}>
-                    <Text style={styles.emptyText}>Noch keine Routen angelegt.</Text>
-                </View>
-            ) : (
-                <FlatList
-                    data={routes}
-                    keyExtractor={(item) => item.id}
-                    contentContainerStyle={styles.listContent}
-                    renderItem={({item}) => (
-                        <RouteCard
-                            title={item.name}
-                            origin={item.origin.label}
-                            destination={item.destination.label}
-                            onPress={() => router.push(`/route-create?routeId=${item.id}`)}
-                            onLongPress={() => handleDeleteRoute(item)}
-                        />
-                    )}
-                />
-            )}
+            <ScreenStateContainer loading={loading}
+                                  error={error}
+                                  empty={routes.length === 0}
+                                  loadingTitle="Routen werden geladen"
+                                  loadingDescription="Deine gespeicherten Wege werden abgerufen..."
+                                  emptyTitle="Noch keine Routen angelegt"
+                                  emptyDescription="Speichere deinen Arbeitsweg, Schulweg oder andere wichtige Strecken und erhalte Warnungen bei Sperren."
+                                  emptyIcon={NavigationIcon}
+                                  emptyAction={{
+                                      label: 'Erste Route anlegen',
+                                      onPress: handleAddRoute,
+                                      icon: NavigationIcon,
+                                  }}
+                                  retryAction={{
+                                      label: 'Erneut versuchen',
+                                      onPress: loadRoutes,
+                                  }}>
+                <FlatList data={routes}
+                          keyExtractor={(item) => item.id}
+                          contentContainerStyle={styles.listContent}
+                          renderItem={({item}) => (
+                              <RouteCard
+                                  title={item.name}
+                                  origin={item.origin.label}
+                                  destination={item.destination.label}
+                                  onPress={() => router.push(`/route-create?routeId=${item.id}`)}
+                                  onLongPress={() => handleDeleteRoute(item)}/>
+                          )}/>
+            </ScreenStateContainer>
         </ScreenWrapper>
-    );
+    )
 }
 
 const styles = StyleSheet.create({
-    loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-    emptyContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
-    emptyText: { fontSize: 15, color: '#999', textAlign: 'center' },
-    listContent: { paddingHorizontal: 24, paddingBottom: 24, gap: 14 },
+    loadingContainer: {flex: 1, alignItems: 'center', justifyContent: 'center'},
+    emptyContainer: {flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24},
+    emptyText: {fontSize: 15, color: '#999', textAlign: 'center'},
+    listContent: {paddingHorizontal: 24, paddingBottom: 24, gap: 14},
 })
