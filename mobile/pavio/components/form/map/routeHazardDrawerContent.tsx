@@ -88,8 +88,7 @@ const RouteHazardDrawerContent = ({
 
     const affectedClosures = route.affectedClosures ?? []
     const [currentIndex, setCurrentIndex] = useState(0)
-    console.log('RouteHazardDrawerContent', route.affectedClosures?.length)
-    console.log('RouteHazardDrawerContent', route.affectedClosures)
+
     if (affectedClosures.length === 0) return null
 
     const closure = affectedClosures[currentIndex]
@@ -100,7 +99,7 @@ const RouteHazardDrawerContent = ({
     const remainingLabel = calculateRemainingLabel(closure.endDate)
 
     // Check if this is a "rich" closure from the municipality dashboard
-    const isMunicipalityClosure = closure.source === 'Gemeinde-Dashboard'
+    const isMunicipalityClosure = typeof closure.source === 'string' && closure.source.startsWith('Gemeinde')
     const hasPhotos = (closure.photoUrls?.length ?? 0) > 0
     const hasAlternativeRoute = closure.alternativeRoute && closure.alternativeRoute.coordinates.length > 0
     const hasImpacts = (closure.impacts?.length ?? 0) > 0
