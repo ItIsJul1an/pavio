@@ -50,7 +50,7 @@ export default function ScreenHeader({
             <View style={styles.container}>
                 <View style={styles.centeredRow}>
                     <View style={styles.slot}>{backButton}</View>
-                    <AppText variant="title" style={styles.title} numberOfLines={1}>{title}</AppText>
+                    <AppText variant="title" style={styles.title} numberOfLines={2}>{title}</AppText>
                     <View style={styles.slot}>{rightSlot}</View>
                 </View>
             </View>
@@ -63,7 +63,7 @@ export default function ScreenHeader({
                 <View style={styles.leftGroup}>
                     {backButton}
                     <View style={styles.titleGroup}>
-                        <AppText style={styles.title} variant="title" numberOfLines={1}>{title}</AppText>
+                        <AppText style={styles.title} variant="title" numberOfLines={2}>{title}</AppText>
                         {subtitle && <AppText variant="heading" style={styles.subtitle} numberOfLines={1}>{subtitle}</AppText>}
                     </View>
                 </View>
