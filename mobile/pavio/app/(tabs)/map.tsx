@@ -54,6 +54,12 @@ import NotificationModal from "../../components/ui/banner/notificationBanner";
 import {googlePlacesService} from "../../lib/googlePlacesService";
 import {getClosuresAffectingRoute} from "../../shared/utils/routeHazards";
 import {useFocusEffect} from "@react-navigation/native";
+import {
+    addUserRouteHistoryEntry,
+    getUserRouteHistory,
+    UserRouteHistoryEntry
+} from "../../lib/collections/user_route_history";
+import {PlaceSuggestion} from "../../shared/types/placesSearch";
 
 // Radius für "in der Nähe" in Metern
 const NEARBY_RADIUS_METERS = 2_000
@@ -103,14 +109,13 @@ const MINIMAL_MAP_STYLE_DARK = [
 
 const MapScreen = () => {
 
-
     const navigation = useNavigation()
     const insets = useSafeAreaInsets()
     const mapRef = useRef<MapView | null>(null)
 
     const [selectedClosure, setSelectedClosure] = useState<Closure | null>(null)
     const [closures, setClosures] = useState<Closure[]>([])
-
+    const [recentDestinations, setRecentDestinations] = useState<UserRouteHistoryEntry[]>([])
 
     const [displayedAlternativeRoute, setDisplayedAlternativeRoute] = useState<
         { latitude: number; longitude: number }[] | null
@@ -126,12 +131,33 @@ const MapScreen = () => {
     const [notificationQueue, setNotificationQueue] = useState<RouteNotification[]>([])
     const activeNotification = notificationQueue[0] ?? null
 
-
     const {region: userRegion, permissionDenied, loading: locationLoading, retryPermission} = useUserLocation()
 
     //theme
     const theme = useTheme()
     const styles = useThemedStyles(createStyles)
+
+    const loadRouteHistory = useCallback(async () => {
+        const userId = auth.currentUser?.uid
+
+        if (!userId) return
+
+        const history = await getUserRouteHistory(userId)
+        setRecentDestinations(history)
+    }, [])
+
+    const handleRouteResolved = useCallback(async (destination: PlaceSuggestion) => {
+        const userId = auth.currentUser?.uid
+
+        if (!userId) return
+
+        const nextHistory = await addUserRouteHistoryEntry(userId, destination)
+        setRecentDestinations(nextHistory)
+    }, [])
+
+    useEffect(() => {
+        loadRouteHistory()
+    }, [loadRouteHistory])
 
     const visibleClosures = useMemo(() => {
         const now = new Date()
@@ -160,7 +186,11 @@ const MapScreen = () => {
     // Custom hooks for clean separation of concerns
     const routeOverlay = useRouteOverlay()
 
-    const placesSearch = usePlacesSearch({mapRef, closures: visibleClosures})
+    const placesSearch = usePlacesSearch({
+        mapRef,
+        closures: visibleClosures,
+        onRouteResolved: handleRouteResolved,
+    })
 
     /**
      * CHECK FOR CLOSURES ON USER ROUTE -------------------------------------------------------------------------------
@@ -311,7 +341,7 @@ const MapScreen = () => {
     useEffect(() => {
         if (displayedAlternativeRoute && displayedAlternativeRoute.length > 0) {
             mapRef.current?.fitToCoordinates(displayedAlternativeRoute, {
-                edgePadding: { top: 200, right: 50, bottom: 200, left: 50 },
+                edgePadding: {top: 200, right: 50, bottom: 200, left: 50},
                 animated: true,
             })
         }
@@ -407,7 +437,8 @@ const MapScreen = () => {
         }
 
         return (
-            <DestinationsDrawerContent onSelectDestination={handleSelectQuickDestination}/>
+            <DestinationsDrawerContent recentDestinations={recentDestinations}
+                                       onSelectDestination={handleSelectQuickDestination}/>
         )
     }
 

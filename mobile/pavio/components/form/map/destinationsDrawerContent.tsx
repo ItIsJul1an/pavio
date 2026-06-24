@@ -1,12 +1,13 @@
-import React, {FC, ReactNode} from 'react'
+import React, {ReactNode} from 'react'
 import {View, Text, Pressable, StyleSheet} from 'react-native'
-import {Home, Building2, Briefcase, Clock3, MapPin} from 'lucide-react-native'
+import {Home, Building2, Briefcase, Clock3, MapPin, Settings} from 'lucide-react-native'
 import {PlaceSuggestion} from "../../../shared/types/placesSearch";
 import {QUICK_DESTINATIONS, RECENT_DESTINATIONS} from "../../../shared/constants/mapConstants";
 import {useTheme, useThemedStyles} from '../../../shared/theme/themeProvider';
 import {Theme} from "../../../shared/theme/types";
 
 interface DestinationsDrawerContentProps {
+    recentDestinations: PlaceSuggestion[]
     onSelectDestination: (place: PlaceSuggestion) => void
 }
 
@@ -16,14 +17,16 @@ const QUICK_DESTINATION_ICONS: Record<string, ReactNode> = {
     school: <Briefcase size={18} color='#6b7280'/>,
 }
 
-export const DestinationsDrawerContent = ({onSelectDestination}: DestinationsDrawerContentProps) => {
+export const DestinationsDrawerContent = ({
+                                              recentDestinations,
+                                              onSelectDestination
+                                          }: DestinationsDrawerContentProps) => {
 
-    //theme
-    const theme = useTheme()
     const styles = useThemedStyles(createStyles)
 
     return (
         <View style={styles.container}>
+
             {/* Quick Destinations */}
             <SectionHeader title='SCHNELLWAHL'/>
             <View style={styles.quickGrid}>
@@ -39,36 +42,31 @@ export const DestinationsDrawerContent = ({onSelectDestination}: DestinationsDra
                 }
             </View>
 
-            {/* Recent Destinations */}
-            <SectionHeader title='LETZTE ZIELE' style={styles.sectionMargin}/>
-            {
-                RECENT_DESTINATIONS.map((item) => (
-                    <DestinationListItem
-                        key={item.id}
-                        item={item}
-                        icon={<Clock3 size={20} color='#6b7280'/>}
-                        onPress={() => onSelectDestination(item)}
-                    />
-                ))
-            }
+            <InfoCard icon={<Settings size={18} color='#6b7280'/>}
+                      title='Schnellwahl anpassen'
+                      text='Welche Orte hier erscheinen, kannst du später in deinem Profil festlegen.'/>
 
-            {/* Example: More Places (for scroll testing) */}
-            <SectionHeader title='WEITERE ORTE' style={styles.sectionMargin}/>
+            {/* Recent Destinations */}
+            <SectionHeader title='LETZTE ROUTENZIELE' style={styles.sectionMargin}/>
             {
-                [1, 2, 3, 4, 5, 6].map((i) => (
-                    <DestinationListItem
-                        key={`extra-${i}`}
-                        item={{
-                            id: `extra-${i}`,
-                            label: `Beispiel Ort ${i}`,
-                            subtitle: 'Zum Testen des Scroll-Verhaltens',
-                            coordinate: {latitude: 0, longitude: 0},
-                        }}
-                        icon={<MapPin size={20} color='#6b7280'/>}
-                        onPress={() => {
-                        }}
-                    />
-                ))
+                recentDestinations.length > 0 ? (
+                    recentDestinations.map((item) => (
+                        <DestinationListItem
+                            key={item.id}
+                            item={item}
+                            icon={<Clock3 size={20} color='#6b7280'/>}
+                            onPress={() => onSelectDestination(item)}
+                        />
+                    ))
+                ) : (
+                    <View style={styles.emptyState}>
+                        <MapPin size={22} color='#6b7280'/>
+                        <Text style={styles.emptyStateTitle}>Noch keine Route berechnet</Text>
+                        <Text style={styles.emptyStateText}>
+                            Sobald du eine Route prüfst, erscheint das Ziel hier.
+                        </Text>
+                    </View>
+                )
             }
         </View>
     )
@@ -80,12 +78,10 @@ interface SectionHeaderProps {
 }
 
 const SectionHeader = ({title, style}: SectionHeaderProps) => {
-    //theme
-    const theme = useTheme()
+
     const styles = useThemedStyles(createStyles)
 
     return (
-
         <Text style={[styles.sectionLabel, style]}>{title}</Text>
     )
 }
@@ -97,15 +93,15 @@ interface QuickDestinationButtonProps {
 }
 
 const QuickDestinationButton = ({item, icon, onPress}: QuickDestinationButtonProps) => {
-    //theme
-    const theme = useTheme()
+
     const styles = useThemedStyles(createStyles)
 
     return (
-
         <Pressable style={styles.quickButton} onPress={onPress}>
             {icon}
-            <Text style={styles.quickButtonText}>{item.label}</Text>
+            <Text style={styles.quickButtonText} numberOfLines={1}>
+                {item.label}
+            </Text>
         </Pressable>
     )
 }
@@ -118,23 +114,65 @@ interface DestinationListItemProps {
 
 const DestinationListItem = ({item, icon, onPress}: DestinationListItemProps) => {
 
-    //theme
-    const theme = useTheme()
     const styles = useThemedStyles(createStyles)
 
     return (
-
         <Pressable style={styles.historyItem} onPress={onPress}>
             <View style={styles.historyIcon}>{icon}</View>
-            <View>
-                <Text style={styles.historyTitle}>{item.label}</Text>
+            <View style={styles.historyText}>
+                <Text style={styles.historyTitle} numberOfLines={1}>
+                    {item.label}
+                </Text>
                 {
                     item.subtitle && (
-                        <Text style={styles.historySubtitle}>{item.subtitle}</Text>
+                        <Text style={styles.historySubtitle} numberOfLines={1}>
+                            {item.subtitle}
+                        </Text>
                     )
                 }
             </View>
         </Pressable>
+    )
+}
+
+interface InfoCardProps {
+    icon: ReactNode
+    title: string
+    text: string
+}
+
+const InfoCard = ({icon, title, text}: InfoCardProps) => {
+
+    const styles = useThemedStyles(createStyles)
+
+    return (
+        <View style={styles.infoCard}>
+            <View style={styles.infoIcon}>
+                {icon}
+            </View>
+            <View style={styles.infoText}>
+                <Text style={styles.infoTitle}>{title}</Text>
+                <Text style={styles.infoDescription}>{text}</Text>
+            </View>
+        </View>
+    )
+}
+
+interface EmptyStateProps {
+    title: string
+    text: string
+}
+
+const EmptyState = ({title, text}: EmptyStateProps) => {
+
+    const styles = useThemedStyles(createStyles)
+
+    return (
+        <View style={styles.emptyState}>
+            <MapPin size={22} color='#6b7280'/>
+            <Text style={styles.emptyStateTitle}>{title}</Text>
+            <Text style={styles.emptyStateText}>{text}</Text>
+        </View>
     )
 }
 
@@ -143,6 +181,21 @@ const createStyles = (theme: Theme) =>
         container: {
             paddingHorizontal: 22,
             paddingTop: 8,
+            paddingBottom: 18,
+        },
+        intro: {
+            marginBottom: 22,
+        },
+        title: {
+            fontSize: 22,
+            fontWeight: '800',
+            color: theme.colors.text,
+            marginBottom: 6,
+        },
+        description: {
+            fontSize: 14,
+            lineHeight: 20,
+            color: theme.colors.textSecondary,
         },
         sectionLabel: {
             fontSize: 12,
@@ -168,12 +221,46 @@ const createStyles = (theme: Theme) =>
             borderColor: theme.colors.border,
             borderWidth: 1,
             paddingVertical: 14,
+            paddingHorizontal: 8,
             borderRadius: 14,
         },
         quickButtonText: {
             fontSize: 14,
             fontWeight: '600',
             color: theme.colors.text,
+        },
+        infoCard: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+            marginTop: 14,
+            padding: 14,
+            borderRadius: 16,
+            backgroundColor: theme.colors.surface,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+        },
+        infoIcon: {
+            width: 38,
+            height: 38,
+            borderRadius: 19,
+            backgroundColor: theme.colors.background,
+            alignItems: 'center',
+            justifyContent: 'center',
+        },
+        infoText: {
+            flex: 1,
+        },
+        infoTitle: {
+            fontSize: 14,
+            fontWeight: '700',
+            color: theme.colors.text,
+            marginBottom: 2,
+        },
+        infoDescription: {
+            fontSize: 13,
+            lineHeight: 18,
+            color: theme.colors.textSecondary,
         },
         historyItem: {
             flexDirection: 'row',
@@ -193,6 +280,9 @@ const createStyles = (theme: Theme) =>
             alignItems: 'center',
             justifyContent: 'center',
         },
+        historyText: {
+            flex: 1,
+        },
         historyTitle: {
             fontSize: 15,
             fontWeight: '600',
@@ -202,5 +292,27 @@ const createStyles = (theme: Theme) =>
             fontSize: 13,
             color: theme.colors.textSecondary,
             marginTop: 2,
+        },
+        emptyState: {
+            alignItems: 'center',
+            paddingVertical: 22,
+            paddingHorizontal: 18,
+            borderRadius: 16,
+            backgroundColor: theme.colors.surface,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+        },
+        emptyStateTitle: {
+            fontSize: 15,
+            fontWeight: '700',
+            color: theme.colors.text,
+            marginTop: 10,
+            marginBottom: 4,
+        },
+        emptyStateText: {
+            fontSize: 13,
+            lineHeight: 18,
+            color: theme.colors.textSecondary,
+            textAlign: 'center',
         },
     })

@@ -15,6 +15,7 @@ interface UsePlacesSearchOptions {
     routeSearchDelay?: number
     mapRef?: RefObject<MapView | null>
     closures?: Closure[]
+    onRouteResolved?: (destination: PlaceSuggestion) => void
 }
 
 interface UsePlacesSearchReturn {
@@ -60,9 +61,13 @@ const usePlacesSearch = (
     options: UsePlacesSearchOptions = {}
 ): UsePlacesSearchReturn => {
 
-    const {debounceDelay = 300, routeSearchDelay = 800, mapRef, closures = []} = options
-
-    console.log(`[Route] Closures:`, closures)
+    const {
+        debounceDelay = 300,
+        routeSearchDelay = 800,
+        mapRef,
+        closures = [],
+        onRouteResolved,
+    } = options
 
     // Input states - these are ONLY for search queries, not confirmed values
     const [startValue, setStartValue] = useState('')
@@ -164,8 +169,6 @@ const usePlacesSearch = (
                     closures
                 )
 
-                console.log('[Route] Affected closures:', affectedClosures)
-
                 const checkedRoute: RouteInfo = {
                     ...routeResult,
                     affectedClosures,
@@ -173,6 +176,7 @@ const usePlacesSearch = (
                 }
 
                 setRoute(checkedRoute)
+                onRouteResolved?.(selectedDestination)
 
                 // Fit map to show entire route
                 if (mapRef?.current && routeResult.coordinates.length > 0) {
@@ -190,7 +194,15 @@ const usePlacesSearch = (
         // Debounce the route search
         const timeoutId = setTimeout(searchRoute, routeSearchDelay)
         return () => clearTimeout(timeoutId)
-    }, [selectedStart, selectedDestination, isUsingCurrentLocation, mapRef, routeSearchDelay, closures])
+    }, [
+        selectedStart,
+        selectedDestination,
+        isUsingCurrentLocation,
+        mapRef,
+        routeSearchDelay,
+        closures,
+        onRouteResolved,
+    ])
 
     const animateMapToCoordinate = useCallback(
         (coordinate: LatLng) => {
