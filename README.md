@@ -64,10 +64,12 @@ Die Kernfunktionen des Dashboards teilen sich wie folgt auf:
 **Voraussetzungen**
 - Node.js >= 20.19.4 
 - npm
+- Expo Go App
+- Ein Firebase Projekt mit Firestore und Storage
 - Ein Google Places API Key
 
-``` 
-# Repository klinen
+```bash 
+# Repository klonen
 git clone
 cd mobile
 cd pavio
@@ -78,6 +80,28 @@ npm install
 ```
 
 **Umgebungsvariablen:**
+Im Projektordner eine `.env` Datei anlegen:
+```
+EXPO_PUBLIC_FIREBASE_API_KEY=
+EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN=
+EXPO_PUBLIC_FIREBASE_PROJECT_ID=
+EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET=
+EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=
+EXPO_PUBLIC_FIREBASE_APP_ID=
+
+EXPO_PUBLIC_GOOGLE_PLACES_API_KEY=
+```
+
+### Daten einbauen
+1. Die Rohdaten (GeoJSON, Quelle: EVIS.AT) befinden sich nicht im Repository. Sie werden bei der Abgabe beigelegt und sollten dann in einen Ordner `scripts/` im Rootverzeichnis `pavio` gelegt werden.
+2. Seed-Script ausführen:
+
+
+
+
+
+
+
 
 
 
