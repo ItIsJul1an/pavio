@@ -140,7 +140,8 @@ EXPO_PUBLIC_GOOGLE_PLACES_API_KEY=
 
 ### Daten einbauen
 1. Die Rohdaten (GeoJSON, Quelle: EVIS.AT) befinden sich nicht im Repository. Sie werden bei der Abgabe beigelegt und sollten dann in einen Ordner `scripts/` im Rootverzeichnis `mobile/pavio` gelegt werden.
-2. Seed-Script ausführen:
+2. Die Firebase Admin SK Service-Account-Datei (JSON) ebenfalls in den Ordner `scripts` legen.
+3. Seed-Script ausführen:
 
 ```bash
 npx tsx lib/seedScript/seed.ts
