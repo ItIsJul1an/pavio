@@ -44,7 +44,10 @@ Die Kernfunktionen der App teilen sich wie folgt auf:
 **Dashboard**
 
 Die Kernfunktionen des Dashboards teilen sich wie folgt auf:
-- .....
+- Eine Übersichtsseite mit Kennzahlen (aktive Sperren, geplante Sperren, Events diese Woche, Gefahren & Hinweise) sowie einer Auflistung der aktuellen Einträge der Gemeinde
+- Eine Sperren-Verwaltung, die alle Einträge der Gemeinde tabellarisch mit Titel, Ort, Typ, Zeitraum und Status anzeigt und das Durchsuchen sowie Filtern nach Status und Typ erlaubt; einzelne Sperren können bearbeitet, gelöscht und im Detail (inkl. Lage auf der Karte) angesehen werden
+- Eine Eingabemaske für neue Sperren, bei der die Gemeinde den Ort auf der Karte als Punkt, Straßenstück (Linie) oder Fläche (Polygon) markiert, Details wie Titel, Typ, Zeitraum, Beschreibung und betroffene Verkehrsmodi erfasst, optional Fotos hochlädt und optional eine verifizierte Umfahrungsempfehlung als offizielle Alternative hinterlegt
+- Ein Einstellungsbereich, in dem die Gemeinde ihre Stammdaten (Name, Bezirk, PLZ) einsieht und Kontakt-E-Mail sowie zuständige Abteilung pflegen kann
 
 ## Architektur
 
