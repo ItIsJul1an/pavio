@@ -1,38 +1,63 @@
+/**
+ * @fileoverview Timeline-Screen für kommende Sperren und Ereignisse
+ *
+ * Zeigt eine chronologische Übersicht aller bevorstehenden
+ * und laufenden Straßensperren, gruppiert nach Monaten.
+ *
+ * **Features:**
+ * - Filterbare Ansicht (Zukünftige, Laufende, Meine Routen, Baustellen)
+ * - Monatliche Gruppierung mit Timeline-Visualisierung
+ * - Echtzeit-Updates via Firestore-Subscription
+ * - Pull-to-Refresh und "Mehr laden" Pagination
+ * - Detail-Drawer für einzelne Sperren
+ *
+ * @module app/(tabs)/timeline
+ */
+
 import React, {useCallback, useEffect, useMemo, useState} from 'react'
 import {
     View,
     StyleSheet,
     ScrollView,
     TouchableOpacity,
-    RefreshControl,
     ActivityIndicator,
-    Text, FlatList,
+    Text,
+    FlatList,
 } from 'react-native'
 import {format, differenceInDays, differenceInMonths} from 'date-fns'
 import {de} from 'date-fns/locale'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
-
-import {Closure, ClosureType} from '../../shared/types/closure'
-import {fetchUpcomingClosuresPage, subscribeToClosures} from '../../lib/collections/closures'
-import type {QueryDocumentSnapshot} from 'firebase/firestore'
-import {Drawer} from "../../components/ui/drawer/drawer";
-import {RouteHazardDrawerContent} from "../../components/form/map/routeHazardDrawerContent";
-import {RouteInfo} from "../../shared/types/routeInfo";
-import {AnimatedDrawerContentSwitcher} from "../../components/form/map/animatedDrawerContentSwitcher";
-import {useTheme, useThemedStyles} from "../../shared/theme/themeProvider";
-import {Theme} from "../../shared/theme/types";
-import ScreenHeader from "../../components/ui/header/screenHeader";
-import ScreenWrapper from "../../components/ui/layout/screenWrapper";
-import {ScreenStateContainer} from "../../components/ui/state/screenStateContainer";
-import {CalendarDays, Clock3} from "lucide-react-native";
 import {useFocusEffect} from "@react-navigation/native"
-import {auth, db} from "../../lib/firebase"
 import {collection, getDocs, query, where} from "firebase/firestore"
+import type {QueryDocumentSnapshot} from 'firebase/firestore'
+
+import {auth, db} from "../../lib/firebase"
+import {fetchUpcomingClosuresPage, subscribeToClosures} from '../../lib/collections/closures'
 import {isRouteAffectedByClosure, toClosureDoc, UserRouteDoc} from "../../shared/utils/routeClosureCheck"
 
+import {Drawer} from "../../components/ui/drawer/drawer"
+import {RouteHazardDrawerContent} from "../../components/form/map/routeHazardDrawerContent"
+import {AnimatedDrawerContentSwitcher} from "../../components/form/map/animatedDrawerContentSwitcher"
+import ScreenHeader from "../../components/ui/header/screenHeader"
+import ScreenWrapper from "../../components/ui/layout/screenWrapper"
+import {ScreenStateContainer} from "../../components/ui/state/screenStateContainer"
 
-type FilterType = 'all' | 'running' | 'routes' | 'construction' |'future'
+import {useTheme, useThemedStyles} from "../../shared/theme/themeProvider"
+import type {Theme} from "../../shared/theme/types"
+import type {Closure, ClosureType} from '../../shared/types/closure'
+import type {RouteInfo} from "../../shared/types/routeInfo"
+import {CalendarDays, Clock3} from "lucide-react-native"
 
+/**
+ * Verfügbare Filter für die Timeline.
+ * @typedef {string} FilterType
+ */
+type FilterType = 'all' | 'running' | 'routes' | 'construction' | 'future'
+
+/**
+ * Deutsche Labels für Sperren-Typen.
+ * @constant
+ */
 const typeLabels: Record<ClosureType, string> = {
     construction: 'Baustelle',
     maintenance: 'Instandhaltung',
@@ -47,6 +72,10 @@ const typeLabels: Record<ClosureType, string> = {
     other: 'Hinweis',
 }
 
+/**
+ * Farben für Sperren-Typen in der Timeline.
+ * @constant
+ */
 const typeColors: Record<ClosureType, string> = {
     construction: '#C8443D',
     maintenance: '#E67E22',
@@ -61,6 +90,13 @@ const typeColors: Record<ClosureType, string> = {
     other: '#95A5A6',
 }
 
+/**
+ * Formatiert die Dauer einer Sperre.
+ *
+ * @param startDate - Startdatum
+ * @param endDate - Enddatum
+ * @returns Formatierte Dauer (z.B. "5 Tage" oder "2 Monate")
+ */
 const formatDuration = (startDate?: Date, endDate?: Date): string => {
     if (!startDate || !endDate) return ''
 
@@ -74,35 +110,56 @@ const formatDuration = (startDate?: Date, endDate?: Date): string => {
     return `${days} Tag${days > 1 ? 'e' : ''}`
 }
 
+/**
+ * Prüft ob eine Sperre in der Zukunft liegt.
+ * @param c - Die zu prüfende Sperre
+ */
 const isFuture = (c: Closure) =>
     c.startDate ? c.startDate.getTime() > Date.now() : false
 
+/**
+ * Prüft ob eine Sperre aktuell läuft.
+ * @param c - Die zu prüfende Sperre
+ */
 const isRunning = (c: Closure) =>
     c.startDate && c.endDate
         ? c.startDate.getTime() <= Date.now() &&
         c.endDate.getTime() >= Date.now()
         : false
 
+/**
+ * Prüft ob eine Sperre vom Typ Baustelle ist.
+ * @param c - Die zu prüfende Sperre
+ */
 const isConstruction = (c: Closure) =>
     c.type === 'construction'
 
-const affectsRoute = (c: Closure, affectedIds: Set<string>) =>
-    affectedIds.has(c.id)
-
+/**
+ * Struktur für nach Monaten gruppierte Sperren.
+ * @interface GroupedClosures
+ */
 interface GroupedClosures {
+    /** Monatsname (z.B. "JANUAR") */
     month: string
+    /** Jahr (z.B. 2024) */
     year: number
+    /** Monatsindex (0-11) */
     monthIndex: number
+    /** Sperren in diesem Monat */
     items: Closure[]
 }
 
-
-
+/**
+ * Gruppiert Sperren nach Monaten für die Timeline-Anzeige.
+ *
+ * @param closures - Array aller Sperren
+ * @returns Gruppierte und sortierte Sperren
+ */
 const groupClosuresByMonth = (closures: Closure[]): GroupedClosures[] => {
-    // Filter out closures without startDate first
+    // Sperren ohne Startdatum herausfiltern
     const closuresWithDates = closures.filter((closure) => closure.startDate != null)
 
-    // Sort by startDate (create new array to avoid mutation)
+    // Nach Startdatum sortieren
     const sorted = [...closuresWithDates].sort((a, b) => {
         return a.startDate!.getTime() - b.startDate!.getTime()
     })
@@ -128,34 +185,44 @@ const groupClosuresByMonth = (closures: Closure[]): GroupedClosures[] => {
         }
     }
 
-    // Convert to array and sort by year/month
+    // Nach Jahr/Monat sortieren
     return Array.from(groups.values()).sort((a, b) => {
         if (a.year !== b.year) return a.year - b.year
         return a.monthIndex - b.monthIndex
     })
 }
 
+/**
+ * Timeline-Screen für kommende Sperren und Ereignisse.
+ *
+ * Zeigt eine chronologische, nach Monaten gruppierte Übersicht
+ * aller Straßensperren mit Filtermöglichkeiten.
+ *
+ * @returns React-Komponente für den Timeline-Screen
+ */
 export default function Timeline() {
-
+    /** Anzahl der Sperren pro Seite */
     const PAGE_SIZE = 15
 
     const insets = useSafeAreaInsets()
 
+    // ═══════════════════════════════════════════════════════════
+    // State
+    // ═══════════════════════════════════════════════════════════
+
     const [activeFilter, setActiveFilter] = useState<FilterType>('all')
     const [closures, setClosures] = useState<Closure[]>([])
     const [selectedClosure, setSelectedClosure] = useState<Closure | null>(null)
-
     const [cursor, setCursor] = useState<QueryDocumentSnapshot | null>(null)
     const [hasMore, setHasMore] = useState(true)
     const [isLoading, setIsLoading] = useState(true)
     const [isLoadingMore, setIsLoadingMore] = useState(false)
     const [refreshing, setRefreshing] = useState(false)
     const [error, setError] = useState<string | null>(null)
+    const [myRoutes, setMyRoutes] = useState<(UserRouteDoc & { id: string })[]>([])
 
-    //theme
     const theme = useTheme()
     const styles = useThemedStyles(createStyles)
-
 
     const loadInitial = useCallback(async (isRefresh = false) => {
         try {
@@ -205,16 +272,13 @@ export default function Timeline() {
     }, [loadInitial])
 
 
-
-
+    /** Filter-Optionen für die Horizontalleiste */
     const filters: { key: FilterType; label: string }[] = [
         {key: 'future', label: 'Zukünftige'},
         {key: 'running', label: 'Laufende'},
         {key: 'routes', label: 'Meine Routen'},
         {key: 'construction', label: 'Baustellen'},
     ]
-
-    const [myRoutes, setMyRoutes] = useState<(UserRouteDoc & { id: string })[]>([])
 
     useFocusEffect(
         useCallback(() => {
@@ -280,8 +344,6 @@ export default function Timeline() {
     const groupedClosures = useMemo(() => {
         return groupClosuresByMonth(filteredClosures)
     }, [filteredClosures])
-
-
 
 
     const renderClosureItem = useCallback((closure: Closure) => {

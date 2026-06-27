@@ -1,22 +1,71 @@
+/**
+ * @fileoverview Konstanten für die Kartenansicht und Routenplanung
+ *
+ * Dieses Modul enthält alle statischen Konfigurationswerte für die
+ * Kartenansicht, einschließlich der initialen Region, Marker-Konfigurationen,
+ * Schnellziele und Animationsparameter.
+ *
+ * @module constants/mapConstants
+ */
+
 import type {Region, LatLng} from 'react-native-maps'
 import type {PlaceSuggestion} from '../types/placesSearch'
 import type {ClosureMarkerConfig, Closure, ClosureType} from '../types/closure'
 
+/**
+ * Initiale Kartenregion beim App-Start.
+ *
+ * Zentriert auf Hagenberg, Oberösterreich mit einem moderaten Zoom-Level.
+ * Die Delta-Werte bestimmen den sichtbaren Bereich der Karte.
+ *
+ * @constant {Region}
+ *
+ * @example
+ * ```typescript
+ * <MapView
+ *   initialRegion={INITIAL_REGION}
+ *   // ...
+ * />
+ * ```
+ */
 const INITIAL_REGION: Region = {
+    /** Breitengrad des Kartenzentrums (Hagenberg) */
     latitude: 48.3675,
+    /** Längengrad des Kartenzentrums (Hagenberg) */
     longitude: 14.5155,
+    /** Vertikaler Sichtbereich in Grad (ca. 2km) */
     latitudeDelta: 0.02,
+    /** Horizontaler Sichtbereich in Grad (ca. 2km) */
     longitudeDelta: 0.02,
 }
 
 /**
- * Closure type configuration for markers
- * Colors follow the traffic light principle:
- * - Red tones: High impact (blocked)
- * - Orange/Yellow: Medium impact (construction, events)
- * - Green/Blue: Lower impact (markets, recurring)
+ * Visuelle Konfiguration für alle Sperren-Typen.
+ *
+ * Definiert Farben, Icons und Labels für die Darstellung von Sperren
+ * auf der Karte und in Listen. Die Farbgebung folgt dem Ampel-Prinzip:
+ *
+ * - **Rot-Töne**: Hohe Auswirkung (Vollsperre, Gefahr, Stau)
+ * - **Orange/Gelb-Töne**: Mittlere Auswirkung (Baustelle, Ampel, Wartung)
+ * - **Violett/Pink-Töne**: Veranstaltungen (Events, Umzüge)
+ * - **Grün-Töne**: Geringere Auswirkung (Märkte)
+ * - **Grau-Töne**: Sonstige
+ *
+ * @constant {Record<ClosureType, ClosureMarkerConfig>}
+ *
+ * @example
+ * ```typescript
+ * const closure: Closure = { type: 'construction', ... };
+ * const config = CLOSURE_MARKER_CONFIG[closure.type];
+ *
+ * // Marker stylen
+ * <View style={{ backgroundColor: config.backgroundColor }}>
+ *   <Text style={{ color: config.color }}>{config.icon}</Text>
+ * </View>
+ * ```
  */
 const CLOSURE_MARKER_CONFIG: Record<ClosureType, ClosureMarkerConfig> = {
+    /** Baustelle - Orange/Gelb für Bauarbeiten */
     construction: {
         type: 'construction',
         icon: '🚧',
@@ -25,6 +74,7 @@ const CLOSURE_MARKER_CONFIG: Record<ClosureType, ClosureMarkerConfig> = {
         borderColor: '#d97706',
         label: 'Baustelle',
     },
+    /** Instandhaltung - Orange für Wartungsarbeiten */
     maintenance: {
         type: 'maintenance',
         icon: '🛠️',
@@ -33,6 +83,7 @@ const CLOSURE_MARKER_CONFIG: Record<ClosureType, ClosureMarkerConfig> = {
         borderColor: '#ea580c',
         label: 'Instandhaltung',
     },
+    /** Wechselverkehr - Gelb für Ampelregelung */
     alternating_traffic: {
         type: 'alternating_traffic',
         icon: '🚦',
@@ -41,6 +92,7 @@ const CLOSURE_MARKER_CONFIG: Record<ClosureType, ClosureMarkerConfig> = {
         borderColor: '#ca8a04',
         label: 'Wechselverkehr',
     },
+    /** Straßensperre - Rot für Vollsperren */
     road_closure: {
         type: 'road_closure',
         icon: '⛔',
@@ -49,6 +101,7 @@ const CLOSURE_MARKER_CONFIG: Record<ClosureType, ClosureMarkerConfig> = {
         borderColor: '#dc2626',
         label: 'Straßensperre',
     },
+    /** Ampelregelung - Orange für temporäre Ampeln */
     traffic_lights: {
         type: 'traffic_lights',
         icon: '🚥',
@@ -57,6 +110,7 @@ const CLOSURE_MARKER_CONFIG: Record<ClosureType, ClosureMarkerConfig> = {
         borderColor: '#ea580c',
         label: 'Ampelregelung',
     },
+    /** Stau - Orange für Verkehrsüberlastung */
     congestion: {
         type: 'congestion',
         icon: '🚗',
@@ -65,6 +119,7 @@ const CLOSURE_MARKER_CONFIG: Record<ClosureType, ClosureMarkerConfig> = {
         borderColor: '#d97706',
         label: 'Stau',
     },
+    /** Veranstaltung - Violett für Events */
     event: {
         type: 'event',
         icon: '🎪',
@@ -73,6 +128,7 @@ const CLOSURE_MARKER_CONFIG: Record<ClosureType, ClosureMarkerConfig> = {
         borderColor: '#7c3aed',
         label: 'Veranstaltung',
     },
+    /** Markt - Grün für Wochenmärkte */
     market: {
         type: 'market',
         icon: '🍎',
@@ -81,6 +137,7 @@ const CLOSURE_MARKER_CONFIG: Record<ClosureType, ClosureMarkerConfig> = {
         borderColor: '#059669',
         label: 'Markt',
     },
+    /** Umzug - Pink für Prozessionen/Paraden */
     procession: {
         type: 'procession',
         icon: '🎉',
@@ -89,6 +146,7 @@ const CLOSURE_MARKER_CONFIG: Record<ClosureType, ClosureMarkerConfig> = {
         borderColor: '#db2777',
         label: 'Umzug',
     },
+    /** Gefahr - Rot für Gefahrenstellen */
     hazard: {
         type: 'hazard',
         icon: '⚠️',
@@ -97,6 +155,7 @@ const CLOSURE_MARKER_CONFIG: Record<ClosureType, ClosureMarkerConfig> = {
         borderColor: '#dc2626',
         label: 'Gefahr',
     },
+    /** Sonstiges - Grau für nicht kategorisierte Hindernisse */
     other: {
         type: 'other',
         icon: '⚠️',
@@ -107,114 +166,23 @@ const CLOSURE_MARKER_CONFIG: Record<ClosureType, ClosureMarkerConfig> = {
     },
 }
 
-const MOCK_CLOSURES: Closure[] = [
-    {
-        id: '1',
-        title: 'Sanierung Hauptstraße',
-        description: 'Die Hauptstraße ist im Bereich zwischen Kirchenplatz und Schulweg wegen Sanierungsarbeiten der Wasserleitungen teilweise gesperrt.',
-        type: 'construction',
-        coordinate: {latitude: 48.3696, longitude: 14.5128},
-        dateRange: '15. Jun – 30. Sep',
-        remainingLabel: 'Noch 3 Monate',
-        source: 'Gemeinde Baden',
-        impacts: [
-            {mode: 'car', label: 'Auto', status: 'blocked'},
-            {mode: 'bike', label: 'Fahrrad', status: 'limited'},
-            {mode: 'walk', label: 'Zu Fuß', status: 'free'},
-        ],
-    },
-    {
-        id: '2',
-        title: 'Hagenberger Stadtfest',
-        description: 'Der Ortskern ist wegen einer Veranstaltung am Wochenende teilweise gesperrt.',
-        type: 'event',
-        coordinate: {latitude: 48.3641, longitude: 14.5192},
-        dateRange: 'Sa – So',
-        remainingLabel: 'Dieses Wochenende',
-        source: 'Gemeinde Hagenberg',
-        impacts: [
-            {mode: 'car', label: 'Auto', status: 'blocked'},
-            {mode: 'bike', label: 'Fahrrad', status: 'limited'},
-            {mode: 'walk', label: 'Zu Fuß', status: 'free'},
-        ],
-    },
-    {
-        id: '3',
-        title: 'Wochenmarkt',
-        description: 'Jeden Freitagvormittag kann es rund um den Marktplatz zu Einschränkungen kommen.',
-        type: 'market',
-        coordinate: {latitude: 48.3668, longitude: 14.5168},
-        dateRange: 'Jeden Freitag',
-        remainingLabel: 'Vormittags',
-        source: 'Marktgemeinde',
-        isRecurring: true,
-        recurrencePattern: 'weekly',
-        impacts: [
-            {mode: 'car', label: 'Auto', status: 'limited'},
-            {mode: 'bike', label: 'Fahrrad', status: 'free'},
-            {mode: 'walk', label: 'Zu Fuß', status: 'free'},
-        ],
-    },
-    {
-        id: '4',
-        title: 'Faschingsumzug',
-        description: 'Der traditionelle Faschingsumzug führt durch die Innenstadt.',
-        type: 'parade',
-        coordinate: {latitude: 48.3655, longitude: 14.5145},
-        dateRange: 'So. 15. Feb',
-        remainingLabel: 'In 2 Wochen',
-        source: 'Faschingsgilde',
-        impacts: [
-            {mode: 'car', label: 'Auto', status: 'blocked'},
-            {mode: 'bike', label: 'Fahrrad', status: 'blocked'},
-            {mode: 'walk', label: 'Zu Fuß', status: 'limited'},
-        ],
-    },
-    {
-        id: '5',
-        title: 'Klimastreik',
-        description: 'Demonstration für mehr Klimaschutz - Route vom Rathaus zum Hauptplatz.',
-        type: 'protest',
-        coordinate: {latitude: 48.3662, longitude: 14.5178},
-        dateRange: 'Fr. 14:00 – 18:00',
-        remainingLabel: 'Diesen Freitag',
-        source: 'Fridays for Future',
-        impacts: [
-            {mode: 'car', label: 'Auto', status: 'limited'},
-            {mode: 'bike', label: 'Fahrrad', status: 'limited'},
-            {mode: 'walk', label: 'Zu Fuß', status: 'free'},
-        ],
-    },
-    {
-        id: '6',
-        title: 'Filmdreh "Tatort"',
-        description: 'Dreharbeiten für eine neue Tatort-Folge. Parkplätze in der Umgebung reserviert.',
-        type: 'filming',
-        coordinate: {latitude: 48.3648, longitude: 14.5135},
-        dateRange: 'Mo – Mi',
-        remainingLabel: 'Noch 2 Tage',
-        source: 'ORF Produktion',
-        impacts: [
-            {mode: 'car', label: 'Auto', status: 'limited'},
-            {mode: 'walk', label: 'Zu Fuß', status: 'free'},
-        ],
-    },
-    {
-        id: '7',
-        title: 'Feuerwehreinsatz',
-        description: 'Großeinsatz der Freiwilligen Feuerwehr - Straße vorübergehend gesperrt.',
-        type: 'emergency',
-        coordinate: {latitude: 48.3672, longitude: 14.5158},
-        remainingLabel: 'Aktuell',
-        source: 'FF Hagenberg',
-        impacts: [
-            {mode: 'car', label: 'Auto', status: 'blocked'},
-            {mode: 'bike', label: 'Fahrrad', status: 'blocked'},
-            {mode: 'walk', label: 'Zu Fuß', status: 'blocked'},
-        ],
-    },
-]
-
+/**
+ * Beispiel-Polygon für eine gesperrte Fläche.
+ *
+ * Wird für Demo-Zwecke und Tests verwendet.
+ * Definiert ein Rechteck im Bereich Hagenberg.
+ *
+ * @constant {LatLng[]}
+ *
+ * @example
+ * ```typescript
+ * <Polygon
+ *   coordinates={CLOSED_AREA_POLYGON}
+ *   fillColor="rgba(255, 0, 0, 0.2)"
+ *   strokeColor="#ef4444"
+ * />
+ * ```
+ */
 const CLOSED_AREA_POLYGON: LatLng[] = [
     {latitude: 48.3672, longitude: 14.514},
     {latitude: 48.3672, longitude: 14.5162},
@@ -222,6 +190,27 @@ const CLOSED_AREA_POLYGON: LatLng[] = [
     {latitude: 48.3686, longitude: 14.514},
 ]
 
+/**
+ * Schnellauswahl-Ziele für häufig verwendete Orte.
+ *
+ * Werden im Routenplaner als schnelle Auswahl angezeigt,
+ * z.B. "Zuhause", "Arbeit", "Schule". In einer produktiven
+ * App würden diese aus den Benutzereinstellungen geladen.
+ *
+ * @constant {PlaceSuggestion[]}
+ *
+ * @example
+ * ```typescript
+ * // Schnellziele als Chips anzeigen
+ * {QUICK_DESTINATIONS.map(dest => (
+ *   <Chip
+ *     key={dest.id}
+ *     label={dest.label}
+ *     onPress={() => selectDestination(dest)}
+ *   />
+ * ))}
+ * ```
+ */
 const QUICK_DESTINATIONS: PlaceSuggestion[] = [
     {
         id: 'home',
@@ -243,6 +232,15 @@ const QUICK_DESTINATIONS: PlaceSuggestion[] = [
     },
 ]
 
+/**
+ * Zuletzt verwendete Ziele.
+ *
+ * Beispieldaten für kürzlich besuchte Orte.
+ * In einer produktiven App würden diese aus dem
+ * lokalen Speicher oder Firestore geladen.
+ *
+ * @constant {PlaceSuggestion[]}
+ */
 const RECENT_DESTINATIONS: PlaceSuggestion[] = [
     {
         id: 'hauptplatz',
@@ -258,19 +256,56 @@ const RECENT_DESTINATIONS: PlaceSuggestion[] = [
     },
 ]
 
+/**
+ * Standard-Label für den Startpunkt.
+ *
+ * Wird angezeigt, wenn der Benutzer seinen aktuellen
+ * GPS-Standort als Startpunkt verwendet.
+ *
+ * @constant {string}
+ * @default 'Aktueller Standort'
+ */
 const DEFAULT_START_LOCATION = 'Aktueller Standort'
 
+/**
+ * Konfiguration für Spring-Animationen.
+ *
+ * Verwendet für Drawer- und Panel-Animationen mit React Native Animated.
+ * Die Werte erzeugen eine natürliche, flüssige Bewegung.
+ *
+ * @constant {{ tension: number, friction: number }}
+ *
+ * @property tension - Federspannung (höher = schneller)
+ * @property friction - Reibung (höher = weniger Überschwingen)
+ *
+ * @example
+ * ```typescript
+ * Animated.spring(value, {
+ *   toValue: targetValue,
+ *   useNativeDriver: true,
+ *   ...ANIMATION_CONFIG,
+ * }).start();
+ * ```
+ */
 const ANIMATION_CONFIG = {
     tension: 65,
     friction: 11,
 }
 
+/**
+ * Offset in Pixeln für das versteckte Routen-Panel.
+ *
+ * Definiert wie weit das Panel nach oben verschoben wird,
+ * um es aus dem sichtbaren Bereich zu bewegen.
+ *
+ * @constant {number}
+ * @default 360
+ */
 const ROUTE_PANEL_HIDDEN_OFFSET = 360
 
 export {
     INITIAL_REGION,
     CLOSURE_MARKER_CONFIG,
-    MOCK_CLOSURES,
     CLOSED_AREA_POLYGON,
     QUICK_DESTINATIONS,
     RECENT_DESTINATIONS,

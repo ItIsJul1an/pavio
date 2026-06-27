@@ -1,29 +1,91 @@
+/**
+ * @fileoverview Routen-Verwaltungs-Screen
+ *
+ * Zeigt alle gespeicherten Benutzerrouten und ermöglicht:
+ * - Übersicht aller gespeicherten Routen
+ * - Navigation zur Route-Erstellung
+ * - Bearbeiten bestehender Routen
+ * - Löschen von Routen (mit Bestätigung)
+ *
+ * Die Liste wird bei jedem Focus aktualisiert, um neue
+ * Routen sofort anzuzeigen.
+ *
+ * @module app/(tabs)/routes
+ */
+
 import {useCallback, useEffect, useState} from "react";
 import {FlatList, StyleSheet, Alert} from "react-native";
 import {useLocalSearchParams, useRouter} from "expo-router";
 import {useFocusEffect} from "@react-navigation/native";
+
 import {listenToRoute} from "../../lib/notifications";
 import {getUserRoutes, deleteUserRoute} from "../../lib/collections/user_routes";
 import {auth} from "../../lib/firebase";
+
 import NotificationBanner from "../../components/ui/banner/notificationBanner";
 import ScreenWrapper from "../../components/ui/layout/screenWrapper";
 import ScreenHeader from "../../components/ui/header/screenHeader";
 import RouteCard from "../../components/ui/layout/routeCard";
-import type {UserRoute} from "../../shared/types/user_route";
 import {ScreenStateContainer} from "../../components/ui/state/screenStateContainer";
+
+import type {UserRoute} from "../../shared/types/user_route";
 import {NavigationIcon} from "lucide-react-native";
 
-type BannerState = { visible: boolean; title: string; body: string };
+/**
+ * State-Typ für das Notification-Banner.
+ * @internal
+ */
+type BannerState = {
+    visible: boolean
+    title: string
+    body: string
+}
 
+/**
+ * Routen-Verwaltungs-Screen.
+ *
+ * Zeigt eine Liste aller gespeicherten Benutzerrouten mit
+ * Möglichkeiten zum Erstellen, Bearbeiten und Löschen.
+ *
+ * **Features:**
+ * - Pull-to-Refresh (implizit durch FlatList)
+ * - Automatisches Neuladen bei Screen-Focus
+ * - Empty-State mit CTA zur Erstellung
+ * - Loading- und Error-States
+ * - Long-Press zum Löschen
+ *
+ * @returns React-Komponente für den Routen-Screen
+ *
+ * @example
+ * ```typescript
+ * // Automatisch als Tab unter /routes verfügbar
+ * // Navigiert zu /route-create für neue Routen
+ * ```
+ */
 export default function Routes() {
     const router = useRouter();
     const {routeId} = useLocalSearchParams();
-    const [banner, setBanner] = useState<BannerState>({visible: false, title: '', body: ''});
+
+    /** Notification-Banner State */
+    const [banner, setBanner] = useState<BannerState>({
+        visible: false,
+        title: '',
+        body: ''
+    });
+
+    /** Liste der geladenen Routen */
     const [routes, setRoutes] = useState<UserRoute[]>([]);
+
+    /** Lade-Zustand */
     const [loading, setLoading] = useState(true);
+
+    /** Fehler-Nachricht */
     const [error, setError] = useState<string | null>(null);
 
-    // Notification banner for a single route - unrelated to the list below
+    /**
+     * Lädt Real-Time-Updates für eine spezifische Route.
+     * Wird verwendet wenn eine routeId als Query-Parameter übergeben wird.
+     */
     useEffect(() => {
         if (!routeId) return;
 
@@ -38,6 +100,9 @@ export default function Routes() {
         return () => unsubscribe();
     }, [routeId]);
 
+    /**
+     * Lädt alle Routen des aktuellen Benutzers.
+     */
     const loadRoutes = useCallback(async () => {
         const userId = auth.currentUser?.uid;
         if (!userId) {
@@ -58,18 +123,28 @@ export default function Routes() {
         }
     }, []);
 
-    // Reload every time this screen comes into focus
-    // (e.g. right after saving a new route on route-create.tsx)
+    /**
+     * Lädt Routen neu, wenn der Screen in den Fokus kommt.
+     * Stellt sicher, dass neue Routen sofort angezeigt werden.
+     */
     useFocusEffect(
         useCallback(() => {
             loadRoutes();
         }, [loadRoutes])
     );
 
+    /**
+     * Navigiert zur Route-Erstellungs-Seite.
+     */
     const handleAddRoute = () => {
         router.push('/route-create');
     };
 
+    /**
+     * Zeigt einen Bestätigungsdialog und löscht die Route.
+     *
+     * @param route - Die zu löschende Route
+     */
     const handleDeleteRoute = (route: UserRoute) => {
         Alert.alert(
             'Route löschen?',
@@ -90,11 +165,17 @@ export default function Routes() {
 
     return (
         <ScreenWrapper>
-            <NotificationBanner {...banner} onConfirm={() => setBanner(b => ({...b, visible: false}))}
-                                onDismiss={() => setBanner(b => ({...b, visible: false}))}/>
+            {/* Notification Banner für Echtzeit-Updates */}
+            <NotificationBanner
+                {...banner}
+                onConfirm={() => setBanner(b => ({...b, visible: false}))}
+                onDismiss={() => setBanner(b => ({...b, visible: false}))}
+            />
 
+            {/* Header mit Add-Button */}
             <ScreenHeader title="Meine Routen" onPressAction={handleAddRoute}/>
 
+            {/* Content mit State-Handling */}
             <ScreenStateContainer loading={loading}
                                   error={error}
                                   empty={routes.length === 0}
@@ -112,25 +193,30 @@ export default function Routes() {
                                       label: 'Erneut versuchen',
                                       onPress: loadRoutes,
                                   }}>
+
+                {/* Routen-Liste */}
                 <FlatList data={routes}
                           keyExtractor={(item) => item.id}
                           contentContainerStyle={styles.listContent}
                           renderItem={({item}) => (
-                              <RouteCard
-                                  title={item.name}
-                                  origin={item.origin.label}
-                                  destination={item.destination.label}
-                                  onPress={() => router.push(`/route-create?routeId=${item.id}`)}
-                                  onLongPress={() => handleDeleteRoute(item)}/>
+                              <RouteCard title={item.name}
+                                         origin={item.origin.label}
+                                         destination={item.destination.label}
+                                         onPress={() => router.push(`/route-create?routeId=${item.id}`)}
+                                         onLongPress={() => handleDeleteRoute(item)}/>
                           )}/>
             </ScreenStateContainer>
         </ScreenWrapper>
     )
 }
 
+/**
+ * Statische Styles für den Routen-Screen.
+ */
 const styles = StyleSheet.create({
-    loadingContainer: {flex: 1, alignItems: 'center', justifyContent: 'center'},
-    emptyContainer: {flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24},
-    emptyText: {fontSize: 15, color: '#999', textAlign: 'center'},
-    listContent: {paddingHorizontal: 24, paddingBottom: 24, gap: 14},
+    listContent: {
+        paddingHorizontal: 24,
+        paddingBottom: 24,
+        gap: 14
+    },
 })

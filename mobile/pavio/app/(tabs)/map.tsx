@@ -1,3 +1,22 @@
+/**
+ * @fileoverview Hauptkarten-Screen mit Sperrenanzeige und Routenplanung
+ *
+ * Der zentrale Screen der Pavio App, der eine interaktive Karte mit:
+ * - Echtzeit-Anzeige aller Straßensperren (Marker, Linien, Polygone)
+ * - Routenplanung mit Start- und Zieleingabe
+ * - Prüfung auf Sperren entlang der Route
+ * - Benachrichtigungen bei Sperren auf gespeicherten Routen
+ * - Marker-Clustering für bessere Performance
+ *
+ * @module app/(tabs)/map
+ *
+ * @example
+ * ```typescript
+ * // Automatisch als Tab unter /map verfügbar
+ * // Hauptinteraktionspunkt für Benutzer
+ * ```
+ */
+
 import React, {useRef, useEffect, useMemo, useState, useCallback} from 'react'
 import {
     View,
@@ -19,53 +38,67 @@ import {
 } from 'react-native-maps'
 import type MapView from 'react-native-maps'
 import {Crosshair, Search} from 'lucide-react-native'
+
+// Components
 import {Drawer, SnapPoint} from '../../components/ui/drawer/drawer'
-import useRouteOverlay from '../../hooks/useRouteOverlay'
-import usePlacesSearch from '../../hooks/usePlaceSearch'
-import {
-    CLOSED_AREA_POLYGON,
-    INITIAL_REGION,
-    MOCK_CLOSURES
-} from '../../shared/constants/mapConstants'
 import {RouteInputPanel} from '../../components/form/map/routeInputPanel'
 import {DestinationsDrawerContent} from '../../components/form/map/destinationsDrawerContent'
 import {RouteHazardDrawerContent} from "../../components/form/map/routeHazardDrawerContent"
 import {RouteSummaryDrawerContent} from "../../components/form/map/routeSummaryDrawerContent"
 import {AnimatedDrawerContentSwitcher} from "../../components/form/map/animatedDrawerContentSwitcher"
-import {Closure} from "../../shared/types/closure"
 import {ClosureMarker} from "../../components/ui/map/marker/closureMarker"
 import {ClusterMarker} from "../../components/ui/map/marker/clusterMarker"
-
-import {useUserLocation} from '../../hooks/useUserLocation'
 import LocationPermissionModal from '../../components/ui/modal/LocationPermissionModal'
+import NotificationModal from "../../components/ui/banner/notificationBanner"
+import {AppText} from "../../components/form/appText"
+
+// Hooks
+import useRouteOverlay from '../../hooks/useRouteOverlay'
+import usePlacesSearch from '../../hooks/usePlaceSearch'
+import {useUserLocation} from '../../hooks/useUserLocation'
+import {useRouteNotifications} from "../../hooks/useRouteClosureNotification"
+
+// Utils & Types
+import {INITIAL_REGION} from '../../shared/constants/mapConstants'
 import {subscribeToClosures} from '../../lib/collections/closures'
-import {useTheme, useThemedStyles} from "../../shared/theme/themeProvider";
-import {AppText} from "../../components/form/appText";
+import {useTheme, useThemedStyles} from "../../shared/theme/themeProvider"
 import {darkMapStyle} from '../../shared/theme/darkMapStyle'
-import {RouteInfo} from "../../shared/types/routeInfo";
-import {Theme} from "../../shared/theme/types";
-import {useRouteNotifications} from "../../hooks/useRouteClosureNotification";
-import {showInAppNotification} from "../../lib/notifications";
-
 import {ClosureDoc, UserRouteDoc, toClosureDoc} from '../../shared/utils/routeClosureCheck'
-
-import {auth, db} from "../../lib/firebase"
-import {collection, getDocs, query, where} from "firebase/firestore";
-import NotificationModal from "../../components/ui/banner/notificationBanner";
-import {googlePlacesService} from "../../lib/googlePlacesService";
-import {getClosuresAffectingRoute} from "../../shared/utils/routeHazards";
-import {useFocusEffect} from "@react-navigation/native";
+import {getClosuresAffectingRoute} from "../../shared/utils/routeHazards"
+import {googlePlacesService} from "../../lib/googlePlacesService"
 import {
     addUserRouteHistoryEntry,
     getUserRouteHistory,
     UserRouteHistoryEntry
-} from "../../lib/collections/user_route_history";
-import {PlaceSuggestion} from "../../shared/types/placesSearch";
+} from "../../lib/collections/user_route_history"
 
-// Radius für "in der Nähe" in Metern
+import type {Closure} from "../../shared/types/closure"
+import type {RouteInfo} from "../../shared/types/routeInfo"
+import type {PlaceSuggestion} from "../../shared/types/placesSearch"
+import type {Theme} from "../../shared/theme/types"
+
+import {auth, db} from "../../lib/firebase"
+import {collection, getDocs, query, where} from "firebase/firestore"
+import {useFocusEffect} from "@react-navigation/native"
+
+/**
+ * Radius in Metern für die "In der Nähe"-Anzeige.
+ * Sperren innerhalb dieses Radius werden im Badge gezählt.
+ * @constant {number}
+ */
 const NEARBY_RADIUS_METERS = 2_000
 
-// Haversine Distanzberechnung
+/**
+ * Berechnet die Distanz zwischen zwei Koordinaten mittels Haversine-Formel.
+ *
+ * @param lat1 - Breitengrad Punkt 1
+ * @param lon1 - Längengrad Punkt 1
+ * @param lat2 - Breitengrad Punkt 2
+ * @param lon2 - Längengrad Punkt 2
+ * @returns Distanz in Metern
+ *
+ * @internal
+ */
 const getDistanceFromLatLonInMeters = (
     lat1: number,
     lon1: number,
@@ -85,8 +118,14 @@ const getDistanceFromLatLonInMeters = (
     return R * c
 }
 
+/** Map Provider basierend auf Plattform */
 const PROVIDER = Platform.OS === 'android' ? PROVIDER_GOOGLE : PROVIDER_DEFAULT
 
+/**
+ * Minimaler Kartenstil für Light Mode.
+ * Blendet unnötige POIs und Labels aus.
+ * @constant
+ */
 const MINIMAL_MAP_STYLE_LIGHT = [
     {featureType: 'poi', elementType: 'labels', stylers: [{visibility: 'off'}]},
     {featureType: 'poi.business', stylers: [{visibility: 'off'}]},
@@ -97,6 +136,11 @@ const MINIMAL_MAP_STYLE_LIGHT = [
     {featureType: 'administrative.neighborhood', stylers: [{visibility: 'off'}]},
 ]
 
+/**
+ * Minimaler Kartenstil für Dark Mode.
+ * Erweitert Light-Stil um dunkle Farbpalette.
+ * @constant
+ */
 const MINIMAL_MAP_STYLE_DARK = [
     ...MINIMAL_MAP_STYLE_LIGHT,
     {elementType: 'geometry', stylers: [{color: '#1d1f27'}]},
@@ -108,37 +152,98 @@ const MINIMAL_MAP_STYLE_DARK = [
     {featureType: 'administrative', elementType: 'geometry', stylers: [{color: '#3a3d4a'}]},
 ]
 
-const MapScreen = () => {
+/**
+ * Typ für Routen-Benachrichtigungen in der Warteschlange.
+ * @internal
+ */
+type RouteNotification = {
+    /** ID der betroffenen Route */
+    routeId: string
+    /** Benachrichtigungstitel */
+    title: string
+    /** Benachrichtigungstext */
+    body: string
+    /** Vorschau der Alternativroute */
+    preview?: {
+        label: string
+        coordinates: { latitude: number; longitude: number }[]
+    } | null
+    /** Ist die Route blockiert? */
+    isBlocked?: boolean
+}
 
+/**
+ * Hauptkarten-Screen der Pavio App.
+ *
+ * Zeigt eine interaktive Karte mit allen Straßensperren,
+ * ermöglicht Routenplanung und prüft Routen auf Sperren.
+ *
+ * **Features:**
+ * - Clustering von Sperren-Markern für bessere Performance
+ * - Echtzeit-Updates der Sperren via Firestore-Subscription
+ * - Routenplanung mit Google Places Autocomplete
+ * - Automatische Prüfung auf Sperren entlang der Route
+ * - Push-Benachrichtigungen für gespeicherte Routen
+ * - Anzeige von Alternativrouten bei Sperren
+ *
+ * @returns React-Komponente für den Karten-Screen
+ */
+const MapScreen = () => {
     const navigation = useNavigation()
     const insets = useSafeAreaInsets()
     const mapRef = useRef<MapView | null>(null)
 
+    // ═══════════════════════════════════════════════════════════
+    // State
+    // ═══════════════════════════════════════════════════════════
+
+    /** Aktuell ausgewählte Sperre für Detail-Drawer */
     const [selectedClosure, setSelectedClosure] = useState<Closure | null>(null)
+
+    /** Alle geladenen Sperren aus Firestore */
     const [closures, setClosures] = useState<Closure[]>([])
+
+    /** Zuletzt besuchte Ziele des Benutzers */
     const [recentDestinations, setRecentDestinations] = useState<UserRouteHistoryEntry[]>([])
 
+    /** Angezeigte Alternativroute (aus Benachrichtigung) */
     const [displayedAlternativeRoute, setDisplayedAlternativeRoute] = useState<
         { latitude: number; longitude: number }[] | null
     >(null)
 
-    type RouteNotification = {
-        routeId: string
-        title: string
-        body: string
-        preview?: { label: string; coordinates: { latitude: number; longitude: number }[] } | null
-        isBlocked?: boolean
-    }
-
+    /** Warteschlange für Routen-Benachrichtigungen */
     const [notificationQueue, setNotificationQueue] = useState<RouteNotification[]>([])
+
+    /** Aktuell angezeigte Benachrichtigung */
     const activeNotification = notificationQueue[0] ?? null
 
-    const {region: userRegion, permissionDenied, loading: locationLoading, retryPermission} = useUserLocation()
+    // ═══════════════════════════════════════════════════════════
+    // Hooks
+    // ═══════════════════════════════════════════════════════════
 
-    //theme
+    const {
+        region: userRegion,
+        permissionDenied,
+        loading: locationLoading,
+        retryPermission
+    } = useUserLocation()
+
+    /** Aktuelles Theme für Farben und Styling */
     const theme = useTheme()
+
+    /** Themenabhängige Styles für diese Komponente */
     const styles = useThemedStyles(createStyles)
 
+// ═══════════════════════════════════════════════════════════════════════════
+// ROUTE HISTORY MANAGEMENT
+// ═══════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Lädt die Routen-Historie des aktuellen Benutzers.
+     *
+     * Wird beim Mount der Komponente aufgerufen, um die zuletzt
+     * besuchten Ziele für die Schnellauswahl anzuzeigen.
+     */
     const loadRouteHistory = useCallback(async () => {
         const userId = auth.currentUser?.uid
 
@@ -148,6 +253,14 @@ const MapScreen = () => {
         setRecentDestinations(history)
     }, [])
 
+    /**
+     * Speichert ein neues Ziel in der Routen-Historie.
+     *
+     * Wird aufgerufen, wenn eine Route erfolgreich berechnet wurde.
+     * Aktualisiert die lokale Liste der zuletzt besuchten Ziele.
+     *
+     * @param destination - Das ausgewählte Ziel mit Koordinaten und Label
+     */
     const handleRouteResolved = useCallback(async (destination: PlaceSuggestion) => {
         const userId = auth.currentUser?.uid
 
@@ -157,19 +270,40 @@ const MapScreen = () => {
         setRecentDestinations(nextHistory)
     }, [])
 
+    /**
+     * Effect: Lädt die Routen-Historie beim Mount.
+     */
     useEffect(() => {
         loadRouteHistory()
     }, [loadRouteHistory])
 
+// ═══════════════════════════════════════════════════════════════════════════
+// CLOSURE FILTERING
+// ═══════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Gefilterte Liste der aktuell sichtbaren Sperren.
+     *
+     * Entfernt abgelaufene Sperren (endDate < jetzt) aus der Anzeige,
+     * behält aber Sperren ohne Enddatum bei.
+     */
     const visibleClosures = useMemo(() => {
         const now = new Date()
 
         return closures.filter((closure) => {
+            // Behalte Sperren ohne Enddatum oder mit zukünftigem Enddatum
             return !(closure.endDate && closure.endDate < now);
         })
     }, [closures])
 
-    // Closures in der Nähe des aktuellen Standorts
+    /**
+     * Sperren in der Nähe des aktuellen Benutzerstandorts.
+     *
+     * Filtert alle sichtbaren Sperren nach Entfernung zum aktuellen
+     * Standort. Wird für das "X in Nähe"-Badge verwendet.
+     *
+     * @see NEARBY_RADIUS_METERS - Definiert den Radius (2km)
+     */
     const nearbyClosures = useMemo(() => {
         if (!userRegion) return []
 
@@ -185,17 +319,36 @@ const MapScreen = () => {
         })
     }, [visibleClosures, userRegion])
 
-    // Custom hooks for clean separation of concerns
+// ═══════════════════════════════════════════════════════════════════════════
+// CUSTOM HOOKS
+// ═══════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Hook für die Routen-Overlay-Steuerung.
+     * Verwaltet das Öffnen/Schließen des Routenplaners.
+     */
     const routeOverlay = useRouteOverlay()
 
+    /**
+     * Hook für die Ortssuche und Routenberechnung.
+     * Integriert Google Places Autocomplete und Directions API.
+     */
     const placesSearch = usePlacesSearch({
         mapRef,
         closures: visibleClosures,
         onRouteResolved: handleRouteResolved,
     })
 
+// ═══════════════════════════════════════════════════════════════════════════
+// CLOSURE SUBSCRIPTION
+// ═══════════════════════════════════════════════════════════════════════════
+
     /**
-     * CHECK FOR CLOSURES ON USER ROUTE -------------------------------------------------------------------------------
+     * Effect: Abonniert Echtzeit-Updates für Sperren aus Firestore.
+     *
+     * Stellt eine Listener-Verbindung her, die bei jeder Änderung
+     * in der closures-Collection automatisch aktualisiert wird.
+     * Der Listener wird beim Unmount automatisch entfernt.
      */
     useEffect(() => {
         return subscribeToClosures(
@@ -206,11 +359,25 @@ const MapScreen = () => {
         )
     }, [])
 
-    // gespeicherte Routen des Users laden
+// ═══════════════════════════════════════════════════════════════════════════
+// USER ROUTES MANAGEMENT
+// ═══════════════════════════════════════════════════════════════════════════
+
+    /** Gespeicherte Routen des aktuellen Benutzers */
     const [myRoutes, setMyRoutes] = useState<(UserRouteDoc & { id: string })[]>([])
 
+    /**
+     * Effect: Lädt die gespeicherten Routen bei Screen-Focus.
+     *
+     * Verwendet useFocusEffect, um bei jedem Fokus des Screens
+     * die aktuellen Routen zu laden. Stellt sicher, dass neue
+     * Routen sofort angezeigt werden.
+     */
     useFocusEffect(
         useCallback(() => {
+            /**
+             * Lädt alle Routen des aktuellen Benutzers aus Firestore.
+             */
             async function loadMyRoutes() {
                 const userId = auth.currentUser?.uid
                 if (!userId) return
@@ -227,17 +394,35 @@ const MapScreen = () => {
         }, [])
     )
 
+// ═══════════════════════════════════════════════════════════════════════════
+// ALTERNATIVE ROUTE FINDING
+// ═══════════════════════════════════════════════════════════════════════════
 
-    // find alternative route
-
+    /**
+     * Sucht eine Alternativroute für eine gesperrte Benutzerroute.
+     *
+     * Wird aufgerufen, wenn eine gespeicherte Route von einer Sperre
+     * betroffen ist und keine vordefinierte Umfahrung existiert.
+     *
+     * **Algorithmus:**
+     * 1. Holt alternative Routen von der Directions API
+     * 2. Bewertet jede Alternative nach Anzahl betroffener Sperren
+     * 3. Wählt die Route mit den wenigsten Sperren
+     * 4. Aktualisiert die Notification mit der besten Alternative
+     *
+     * @param route - Die betroffene Benutzerroute mit Origin und Destination
+     */
     async function findAlternativeRoute(route: UserRouteDoc & { id: string }) {
+        // Validierung: Origin und Destination müssen vorhanden sein
         if (!route.origin || !route.destination) return
 
+        // Alternative Routen von Google Directions API abrufen
         const alternatives = await googlePlacesService.getDirectionsAlternatives(
             {latitude: route.origin.latitude, longitude: route.origin.longitude},
             {latitude: route.destination.latitude, longitude: route.destination.longitude}
         )
 
+        // Keine Alternativen gefunden
         if (alternatives.length === 0) {
             setNotificationQueue((queue) =>
                 queue.map((item) =>
@@ -249,7 +434,8 @@ const MapScreen = () => {
             return
         }
 
-        // Routen nach Anzahl betroffener Sperren bewerten, am wenigsten betroffene zuerst
+        // Routen nach Anzahl betroffener Sperren bewerten
+        // Am wenigsten betroffene Route zuerst
         const ranked = alternatives
             .map((alt) => ({
                 alt,
@@ -260,6 +446,7 @@ const MapScreen = () => {
         const best = ranked[0]
         const isFree = best.affectedCount === 0
 
+        // Notification mit bester Alternative aktualisieren
         setNotificationQueue((queue) =>
             queue.map((item) =>
                 item.routeId === route.id
@@ -278,15 +465,36 @@ const MapScreen = () => {
         )
     }
 
+// ═══════════════════════════════════════════════════════════════════════════
+// ROUTE NOTIFICATIONS
+// ═══════════════════════════════════════════════════════════════════════════
 
+    /**
+     * Konvertierte Closure-Dokumente für die Sperren-Prüfung.
+     *
+     * Transformiert die vollständigen Closure-Objekte in das
+     * vereinfachte ClosureDoc-Format für die Prüffunktionen.
+     */
     const closureDocsForCheck = useMemo(() => {
         return visibleClosures.map(toClosureDoc)
     }, [visibleClosures])
 
+    /**
+     * Hook: Überwacht gespeicherte Routen auf Sperren.
+     *
+     * Prüft automatisch, ob eine der gespeicherten Benutzerrouten
+     * von einer Sperre betroffen ist und löst ggf. eine
+     * Benachrichtigung aus.
+     *
+     * Bei Sperren mit vordefinierter Alternativroute wird diese
+     * direkt angezeigt. Andernfalls wird {@link findAlternativeRoute}
+     * aufgerufen, um eine Umfahrung zu suchen.
+     */
     useRouteNotifications({
         routes: myRoutes,
         closures: closureDocsForCheck,
         onNotify: (route, closure, title, body) => {
+            // Sperre hat vordefinierte Alternativroute
             if (closure.alternativeRoute?.coordinates?.length) {
                 setNotificationQueue((queue) => [
                     ...queue,
@@ -301,6 +509,7 @@ const MapScreen = () => {
                     },
                 ])
             } else {
+                // Keine vordefinierte Alternative -> selbst suchen
                 setNotificationQueue((queue) => [
                     ...queue,
                     {
@@ -315,6 +524,17 @@ const MapScreen = () => {
         },
     })
 
+// ═══════════════════════════════════════════════════════════════════════════
+// DRAWER STATE MANAGEMENT
+// ═══════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Bestimmt den aktiven Drawer-Inhalt basierend auf dem Routenstatus.
+     *
+     * - `'destinations'`: Kein Route berechnet -> Zielauswahl anzeigen
+     * - `'routeHazard'`: Route mit Sperren -> Warnungs-Drawer anzeigen
+     * - `'routeSummary'`: Route ohne Sperren -> Zusammenfassung anzeigen
+     */
     const activeDrawerKey = useMemo(() => {
         if (!placesSearch.route) return 'destinations'
 
@@ -325,13 +545,30 @@ const MapScreen = () => {
         return 'routeSummary'
     }, [placesSearch.route])
 
+    /**
+     * Snap-Points für den Drawer basierend auf dem Inhalt.
+     *
+     * Bei Routen-Ansichten (Hazard/Summary) wird ein kleinerer
+     * initialer Snap-Point verwendet, um mehr Karte zu zeigen.
+     */
     const drawerSnapPoints = useMemo<SnapPoint[]>(() => {
-        if (activeDrawerKey === 'routeHazard' || activeDrawerKey === 'routeSummary') return ['10%', '45%', '95%']
+        if (activeDrawerKey === 'routeHazard' || activeDrawerKey === 'routeSummary') {
+            return ['10%', '45%', '95%']
+        }
 
         return ['20%', '45%', '95%']
     }, [activeDrawerKey])
 
-    // Hide/Show Tab Bar based on route overlay visibility
+// ═══════════════════════════════════════════════════════════════════════════
+// TAB BAR VISIBILITY
+// ═══════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Effect: Steuert die Sichtbarkeit der Tab-Bar.
+     *
+     * Versteckt die Tab-Bar wenn das Routen-Overlay geöffnet ist,
+     * um mehr Platz für die Routenplanung zu bieten.
+     */
     useEffect(() => {
         navigation.setOptions({
             tabBarStyle: routeOverlay.isVisible
@@ -343,13 +580,29 @@ const MapScreen = () => {
         })
     }, [routeOverlay.isVisible, navigation, theme])
 
-    // permission
+// ═══════════════════════════════════════════════════════════════════════════
+// MAP POSITIONING
+// ═══════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Effect: Zentriert die Karte auf den Benutzerstandort.
+     *
+     * Wird ausgeführt, sobald die Standort-Ermittlung abgeschlossen ist.
+     * Animiert die Karte sanft zur neuen Position.
+     */
     useEffect(() => {
         if (!locationLoading) {
             mapRef.current?.animateToRegion(userRegion, 500)
         }
     }, [locationLoading, userRegion])
 
+    /**
+     * Effect: Passt die Karte an die Alternativroute an.
+     *
+     * Wird ausgelöst, wenn eine Alternativroute aus einer
+     * Benachrichtigung angezeigt werden soll. Zoomt die Karte
+     * so, dass die gesamte Route sichtbar ist.
+     */
     useEffect(() => {
         if (displayedAlternativeRoute && displayedAlternativeRoute.length > 0) {
             mapRef.current?.fitToCoordinates(displayedAlternativeRoute, {
@@ -359,101 +612,152 @@ const MapScreen = () => {
         }
     }, [displayedAlternativeRoute])
 
-    // Combined handler for opening overlay
+// ═══════════════════════════════════════════════════════════════════════════
+// EVENT HANDLERS
+// ═══════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Öffnet das Routen-Overlay für die Routenplanung.
+     * Löscht vorher eventuell vorhandene Vorschläge.
+     */
     const handleOpenOverlay = () => {
         placesSearch.clearSuggestions()
         routeOverlay.openOverlay()
     }
 
-    // Combined handler for closing overlay
+    /**
+     * Schließt das Routen-Overlay und setzt den Zustand zurück.
+     * Löscht Vorschläge und die aktuelle Route.
+     */
     const handleCloseOverlay = () => {
         placesSearch.clearSuggestions()
         placesSearch.clearRoute()
         routeOverlay.closeOverlay()
     }
 
-    // Handler for selecting quick destination
+    /**
+     * Handler für die Auswahl eines Schnellziels.
+     *
+     * @param place - Das ausgewählte Ziel aus den Vorschlägen
+     */
     const handleSelectQuickDestination = (place: Parameters<typeof placesSearch.selectQuickDestination>[0]) => {
         placesSearch.selectQuickDestination(place)
     }
 
+    /**
+     * Startet die Navigation zur berechneten Route.
+     * @todo Integration mit nativer Navigation (Google Maps, Apple Maps)
+     */
     const handleStartNavigation = () => {
         console.log('[Navigation] Start navigation')
     }
 
+    /**
+     * Startet die Navigation zur Alternativroute.
+     * @todo Integration mit nativer Navigation
+     */
     const handleStartAlternativeNavigation = () => {
         console.log('[Navigation] Start alternative navigation')
     }
 
+    /**
+     * Speichert die aktuelle Route als Benutzerroute.
+     * @todo Navigation zu Route-Create-Screen mit vorausgefüllten Daten
+     */
     const handleSaveRoute = () => {
         console.log('[Route] Save route')
     }
 
+    /**
+     * Handler für das Antippen einer Sperre auf der Karte.
+     * Öffnet den Detail-Drawer für die ausgewählte Sperre.
+     *
+     * @param closure - Die angeklickte Sperre
+     */
     const handleClosurePress = useCallback((closure: Closure) => {
         setSelectedClosure(closure)
     }, [])
 
-    // Handler to center map on user location
+    /**
+     * Zentriert die Karte auf den aktuellen Benutzerstandort.
+     */
     const handleCenterOnUser = useCallback(() => {
         if (userRegion)
             mapRef.current?.animateToRegion(userRegion, 500)
-
     }, [userRegion])
 
-    // Custom cluster render function
+// ═══════════════════════════════════════════════════════════════════════════
+// RENDER FUNCTIONS
+// ═══════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Rendert einen Cluster-Marker für gruppierte Sperren.
+     *
+     * Wird von der ClusteredMapView aufgerufen, wenn mehrere
+     * Marker zu einem Cluster zusammengefasst werden.
+     *
+     * @param cluster - Cluster-Objekt mit Geometrie und Eigenschaften
+     * @returns ClusterMarker-Komponente
+     */
     const renderCluster = useCallback((cluster: any) => {
         const {id, geometry, properties} = cluster
         const {point_count: pointCount} = properties
 
         return (
-            <ClusterMarker
-                key={`cluster-${id}`}
-                coordinate={{
-                    latitude: geometry.coordinates[1],
-                    longitude: geometry.coordinates[0],
-                }}
-                pointCount={pointCount}
-                onPress={() => {
-                    // Zoom in auf den Cluster
-                    const region = {
-                        latitude: geometry.coordinates[1],
-                        longitude: geometry.coordinates[0],
-                        latitudeDelta: 0.01,
-                        longitudeDelta: 0.01,
-                    }
-                    mapRef.current?.animateToRegion(region, 300)
-                }}
-            />
+            <ClusterMarker key={`cluster-${id}`}
+                           coordinate={{
+                               latitude: geometry.coordinates[1],
+                               longitude: geometry.coordinates[0],
+                           }}
+                           pointCount={pointCount}
+                           onPress={() => {
+                               // Bei Klick auf Cluster: In den Cluster hineinzoomen
+                               const region = {
+                                   latitude: geometry.coordinates[1],
+                                   longitude: geometry.coordinates[0],
+                                   latitudeDelta: 0.01,
+                                   longitudeDelta: 0.01,
+                               }
+
+                               mapRef.current?.animateToRegion(region, 300)
+                           }}/>
         )
     }, [])
 
+    /**
+     * Rendert den passenden Drawer-Inhalt basierend auf dem Zustand.
+     *
+     * - Route mit Sperren -> RouteHazardDrawerContent
+     * - Route ohne Sperren -> RouteSummaryDrawerContent
+     * - Keine Route -> DestinationsDrawerContent
+     *
+     * @returns Die entsprechende Drawer-Content-Komponente
+     */
     const renderDrawerContent = () => {
+        // Route berechnet und Sperren vorhanden
         if (placesSearch.route && activeDrawerKey === 'routeHazard') {
             return (
-                <RouteHazardDrawerContent
-                    route={placesSearch.route}
-                    onStartAlternativeNavigation={handleStartAlternativeNavigation}
-                    onSaveRoute={handleSaveRoute}
-                />
+                <RouteHazardDrawerContent route={placesSearch.route}
+                                          onStartAlternativeNavigation={handleStartAlternativeNavigation}
+                                          onSaveRoute={handleSaveRoute}/>
             )
         }
 
+        // Route berechnet, keine Sperren
         if (placesSearch.route && activeDrawerKey === 'routeSummary') {
             return (
-                <RouteSummaryDrawerContent
-                    route={placesSearch.route}
-                    onStartNavigation={handleStartNavigation}
-                    onSaveRoute={handleSaveRoute}
-                />
+                <RouteSummaryDrawerContent route={placesSearch.route}
+                                           onStartNavigation={handleStartNavigation}
+                                           onSaveRoute={handleSaveRoute}/>
             )
         }
 
+        // Keine Route -> Zielauswahl anzeigen
         return (
             <DestinationsDrawerContent recentDestinations={recentDestinations}
                                        onSelectDestination={handleSelectQuickDestination}/>
         )
     }
-
 
     return (
         <View style={styles.container}>
@@ -690,16 +994,33 @@ const MapScreen = () => {
     )
 }
 
-// Sub-component for Search Bar
+// ═══════════════════════════════════════════════════════════════════
+// Sub-Components
+// ═══════════════════════════════════════════════════════════════════
+
+/**
+ * Props für die SearchBar-Komponente.
+ * @interface SearchBarProps
+ */
 interface SearchBarProps {
+    /** Abstand von oben in Pixeln */
     topOffset: number
+    /** Angezeigter Text (Zielname oder Placeholder) */
     label?: string
+    /** Callback beim Antippen */
     onPress: () => void
 }
 
-const SearchBar: React.FC<SearchBarProps> = ({topOffset, label, onPress}) => {
-
-    //theme
+/**
+ * Collapsed-Suchleiste am oberen Bildschirmrand.
+ *
+ * Zeigt entweder ein ausgewähltes Ziel oder einen Placeholder an.
+ * Beim Antippen wird das Routen-Overlay geöffnet.
+ *
+ * @param props - SearchBar Properties
+ * @returns React-Komponente für die Suchleiste
+ */
+const SearchBar = ({topOffset, label, onPress}: SearchBarProps) => {
     const theme = useTheme()
     const styles = useThemedStyles(createStyles)
 
@@ -707,21 +1028,27 @@ const SearchBar: React.FC<SearchBarProps> = ({topOffset, label, onPress}) => {
         <Pressable style={[
             styles.searchBar,
             {top: topOffset, backgroundColor: theme.colors.surface},
-        ]} onPress={onPress}>
+        ]}
+                   onPress={onPress}>
+
             <Search size={22} color={theme.colors.iconMuted}/>
-            <AppText
-                variant="body"
-                color={theme.colors.textSecondary}
-                style={styles.searchBarText}
-                numberOfLines={1}
-            >
+
+            <AppText variant="body"
+                     color={theme.colors.textSecondary}
+                     style={styles.searchBarText}
+                     numberOfLines={1}>
                 {label ?? 'Ort, Straße oder Route prüfen'}
             </AppText>
-        </Pressable>)
-
+        </Pressable>
+    )
 }
 
-
+/**
+ * Stylesheet-Factory für den Timeline-Screen.
+ *
+ * @param theme - Aktuelles Theme-Objekt
+ * @returns StyleSheet für den Timeline-Screen
+ */
 const createStyles = (theme: Theme) =>
     StyleSheet.create({
         container: {flex: 1},
