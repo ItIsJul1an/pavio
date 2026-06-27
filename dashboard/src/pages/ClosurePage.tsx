@@ -1,3 +1,13 @@
+/**
+ * @fileoverview Sperren-Übersichtsseite mit Tabelle und Filterung.
+ *
+ * Zeigt alle Sperren des eingeloggten Benutzers in einer
+ * filterbaren, paginierten Tabelle an. Ermöglicht das Bearbeiten
+ * und Löschen einzelner Sperren.
+ *
+ * @module pages/ClosurePage
+ */
+
 import {
     collection,
     deleteDoc,
@@ -24,24 +34,54 @@ import {auth, db, storage} from '../firebase/firebase'
 import {Edit3, Loader2, Search, Trash2} from "lucide-react";
 import {type ClosureType, closureTypeLabels, closureTypeOptions} from "../types/closureTypes.ts";
 
+/**
+ * Sperren-Listenseite mit Tabelle, Suche und Filtern.
+ *
+ * Features:
+ * - Echtzeit-Updates via Firestore Snapshot Listener
+ * - Volltext-Suche über Titel, Ort, Typ und Status
+ * - Filter nach Status (Aktiv/Geplant/Beendet) und Typ
+ * - Paginierte Tabelle mit TanStack Table
+ * - Inline-Aktionen: Bearbeiten und Löschen
+ * - Bestätigungsdialog vor dem Löschen
+ * - Automatische Bereinigung hochgeladener Fotos beim Löschen
+ *
+ * @returns Die Sperren-Übersichtsseite
+ */
 export function ClosuresPage() {
 
+    /**
+     * Mögliche Status-Werte einer Sperre.
+     */
     type ClosureStatus = 'Aktiv' | 'Geplant' | 'Beendet'
 
+    /**
+     * Struktur eines Listeneintrags.
+     */
     type ClosureListItem = {
+        /** Firestore-Dokument-ID */
         id: string
+        /** Titel der Sperre */
         title: string
+        /** Kategorie der Sperre */
         type: ClosureType
+        /** Startzeitpunkt */
         startDate: Timestamp
+        /** Endzeitpunkt */
         endDate: Timestamp
+        /** UID des Erstellers */
         createdBy: string
+        /** E-Mail des Erstellers (optional) */
         createdByEmail?: string
+        /** Formatierte Adresse */
         address?: string
+        /** URLs der hochgeladenen Fotos */
         photoUrls?: string[]
     }
 
     const navigate = useNavigate()
 
+    // State für Daten und UI
     const [closures, setClosures] = useState<ClosureListItem[]>([])
     const [isLoading, setIsLoading] = useState<boolean>(true)
     const [errorMessage, setErrorMessage] = useState<string>('')
@@ -50,6 +90,9 @@ export function ClosuresPage() {
     const [typeFilter, setTypeFilter] = useState<string>('all')
     const [deletingClosureId, setDeletingClosureId] = useState<string | null>(null)
 
+    /**
+     * Lädt Sperren des aktuellen Benutzers mit Echtzeit-Updates.
+     */
     useEffect(() => {
         const currentUser = auth.currentUser
 
@@ -57,7 +100,6 @@ export function ClosuresPage() {
             setClosures([])
             setIsLoading(false)
             setErrorMessage('Sie müssen eingeloggt sein, um Sperren zu laden.')
-
             return
         }
 
@@ -67,6 +109,7 @@ export function ClosuresPage() {
             orderBy('createdAt', 'desc'),
         )
 
+        // Snapshot Listener für Echtzeit-Updates
         return onSnapshot(
             closuresQuery,
             (snapshot) => {
@@ -87,6 +130,9 @@ export function ClosuresPage() {
         )
     }, [])
 
+    /**
+     * Formatiert einen Timestamp als deutsches Datum mit Uhrzeit.
+     */
     const formatDateTime = (timestamp: Timestamp) => {
         return timestamp.toDate().toLocaleString('de-AT', {
             day: '2-digit',
@@ -97,6 +143,10 @@ export function ClosuresPage() {
         })
     }
 
+    /**
+     * Formatiert einen Zeitraum als lesbare Zeichenkette.
+     * Zeigt "Heute" an, wenn Start und Ende am heutigen Tag liegen.
+     */
     const formatDateRange = (startDate: Timestamp, endDate: Timestamp) => {
         const start = startDate.toDate()
         const end = endDate.toDate()
@@ -113,22 +163,26 @@ export function ClosuresPage() {
         return `${formatDateTime(startDate)} - ${formatDateTime(endDate)}`
     }
 
+    /**
+     * Berechnet den aktuellen Status einer Sperre basierend auf dem Zeitraum.
+     *
+     * @param startDate - Startzeitpunkt der Sperre
+     * @param endDate - Endzeitpunkt der Sperre
+     * @returns Status: 'Aktiv', 'Geplant' oder 'Beendet'
+     */
     const getClosureStatus = (startDate: Timestamp, endDate: Timestamp): ClosureStatus => {
         const now = new Date()
         const start = startDate.toDate()
         const end = endDate.toDate()
 
-        if (now < start) {
-            return 'Geplant'
-        }
-
-        if (now > end) {
-            return 'Beendet'
-        }
-
+        if (now < start) return 'Geplant'
+        if (now > end) return 'Beendet'
         return 'Aktiv'
     }
 
+    /**
+     * Gibt CSS-Klassen für Status-Badge zurück.
+     */
     const getStatusClasses = (status: ClosureStatus) => {
         switch (status) {
             case 'Aktiv':
@@ -142,14 +196,19 @@ export function ClosuresPage() {
         }
     }
 
+    /**
+     * Löscht eine Sperre nach Bestätigung.
+     * Entfernt auch alle zugehörigen Fotos aus dem Storage.
+     *
+     * @param closure - Die zu löschende Sperre
+     */
     const deleteClosure = async (closure: ClosureListItem) => {
+        // Bestätigungsdialog
         const shouldDelete = window.confirm(
             `Möchten Sie die Sperre "${closure.title}" wirklich löschen? Dieser Vorgang kann nicht rückgängig gemacht werden.`,
         )
 
-        if (!shouldDelete) {
-            return
-        }
+        if (!shouldDelete) return
 
         const currentUser = auth.currentUser
 
@@ -175,17 +234,19 @@ export function ClosuresPage() {
                 ...closureSnapshot.data(),
             } as ClosureListItem
 
+            // Berechtigungsprüfung
             if (closureData.createdBy !== currentUser.uid) {
                 setErrorMessage('Sie haben keine Berechtigung, diese Sperre zu löschen.')
                 return
             }
 
+            // Fotos aus Storage löschen (best-effort, Fehler werden ignoriert)
             const photoUrls = closureData.photoUrls ?? []
-
             await Promise.allSettled(
                 photoUrls.map((photoUrl) => deleteObject(ref(storage, photoUrl))),
             )
 
+            // Dokument löschen
             await deleteDoc(closureDocumentRef)
         } catch (error) {
             console.error('Fehler beim Löschen der Sperre:', error)
@@ -195,6 +256,9 @@ export function ClosuresPage() {
         }
     }
 
+    /**
+     * Gefilterte Sperren basierend auf Status- und Typ-Filter.
+     */
     const filteredClosures = useMemo(() => {
         return closures.filter((closure) => {
             const status = getClosureStatus(closure.startDate, closure.endDate)
@@ -206,6 +270,9 @@ export function ClosuresPage() {
         })
     }, [closures, statusFilter, typeFilter])
 
+    /**
+     * Tabellenspalten-Definition für TanStack Table.
+     */
     const columns = useMemo<ColumnDef<ClosureListItem>[]>(
         () => [
             {
@@ -264,6 +331,7 @@ export function ClosuresPage() {
                 header: 'Aktionen',
                 cell: ({row}) => (
                     <div className='flex items-center gap-2'>
+                        {/* Bearbeiten-Button */}
                         <button
                             className='inline-flex h-9 w-9 items-center justify-center rounded-lg text-pavio-muted transition hover:bg-pavio-primary/10 hover:text-pavio-primary'
                             type='button'
@@ -276,6 +344,7 @@ export function ClosuresPage() {
                             <Edit3 size={17} strokeWidth={2.4}/>
                         </button>
 
+                        {/* Löschen-Button */}
                         <button
                             className='inline-flex h-9 w-9 items-center justify-center rounded-lg text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50'
                             type='button'
@@ -299,6 +368,9 @@ export function ClosuresPage() {
             },
         ], [deletingClosureId, navigate])
 
+    /**
+     * TanStack Table Instanz mit Filterung und Paginierung.
+     */
     const table = useReactTable({
         data: filteredClosures,
         columns,
@@ -311,6 +383,7 @@ export function ClosuresPage() {
                 pageSize: 6,
             },
         },
+        /** Benutzerdefinierte Filterfunktion für Volltext-Suche */
         globalFilterFn: (row, _columnId, filterValue) => {
             const searchValue = String(filterValue).toLowerCase()
 
@@ -329,6 +402,9 @@ export function ClosuresPage() {
         getPaginationRowModel: getPaginationRowModel(),
     })
 
+    /**
+     * Setzt alle Filter auf Standardwerte zurück.
+     */
     const resetFilters = () => {
         setGlobalFilter('')
         setStatusFilter('all')

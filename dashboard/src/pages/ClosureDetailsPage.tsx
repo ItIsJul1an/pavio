@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Detailansicht einer einzelnen Sperre.
+ *
+ * Zeigt alle Informationen einer Sperre inkl. Karte, Zeitraum,
+ * Fotos und Umfahrungsempfehlung in einer Nur-Lese-Ansicht an.
+ *
+ * @module pages/ClosureDetailsPage
+ */
+
 import {doc, getDoc, Timestamp} from 'firebase/firestore'
 import {useEffect, useState} from 'react'
 import {useNavigate, useParams} from 'react-router-dom'
@@ -6,38 +15,64 @@ import ClosureLocationMap, {type ClosureLocationValue} from "../components/ui/cl
 import {ShieldCheck} from "lucide-react";
 import {GoogleMap, Marker, Polyline, useJsApiLoader} from "@react-google-maps/api";
 
+/**
+ * Struktur einer Sperre für die Detailansicht.
+ */
 type ClosureDetail = {
+    /** Firestore-Dokument-ID */
     id: string
+    /** Titel der Sperre */
     title: string
+    /** Kategorie (z.B. 'construction', 'event') */
     type: string
+    /** Ausführliche Beschreibung */
     description: string
+    /** Startzeitpunkt */
     startDate: Timestamp
+    /** Endzeitpunkt */
     endDate: Timestamp
+    /** UID des Erstellers */
     createdBy: string
+    /** E-Mail des Erstellers */
     createdByEmail?: string
+    /** Formatierte Adresse */
     address?: string
+    /** Betroffene Verkehrsmodi (car, bike, walk) */
     affectedModes?: string[]
+    /** Geometrietyp der Sperre */
     geometryType?: 'point' | 'line' | 'polygon'
+    /** Breitengrad des Hauptstandorts */
     latitude?: number
+    /** Längengrad des Hauptstandorts */
     longitude?: number
+    /** Alle Koordinaten der Geometrie */
     coordinates?: {
         lat: number
         lng: number
     }[]
+    /** URLs der hochgeladenen Fotos */
     photoUrls?: string[]
+    /** Optionale Umfahrungsempfehlung */
     alternativeRoute?: {
+        /** Textuelle Beschreibung der Umfahrung */
         description: string
+        /** Koordinaten der Umfahrungsroute */
         coordinates: {
             lat: number
             lng: number
         }[]
+        /** Ob die Umfahrung von der Gemeinde verifiziert wurde */
         verifiedByMunicipality?: boolean
     }
+    /** Quelle der Sperre (z.B. "Gemeinde Musterstadt") */
     source?: string
+    /** Erstellungszeitpunkt */
     createdAt?: Timestamp
+    /** Zeitpunkt der letzten Aktualisierung */
     updatedAt?: Timestamp
 }
 
+/** Mapping von Typ-Werten zu deutschen Labels */
 const typeLabels: Record<string, string> = {
     construction: 'Baustelle',
     event: 'Veranstaltung',
@@ -46,20 +81,26 @@ const typeLabels: Record<string, string> = {
     other: 'Sonstiges',
 }
 
+/** Mapping von Geometrietypen zu deutschen Labels */
 const geometryLabels: Record<string, string> = {
     point: 'Punkt',
     line: 'Straßenstück',
     polygon: 'Fläche',
 }
 
+/** Mapping von Verkehrsmodi zu deutschen Labels */
 const affectedModeLabels: Record<string, string> = {
     car: 'Auto',
     bike: 'Fahrrad',
     walk: 'Fußgänger',
 }
 
+/** Mögliche Statuswerte */
 type ClosureStatus = 'Aktiv' | 'Geplant' | 'Beendet'
 
+/**
+ * Formatiert einen Timestamp als deutsches Datum mit Uhrzeit.
+ */
 const formatDateTime = (timestamp?: Timestamp) => {
     if (!timestamp) {
         return 'Nicht angegeben'
@@ -74,22 +115,22 @@ const formatDateTime = (timestamp?: Timestamp) => {
     })
 }
 
+/**
+ * Berechnet den aktuellen Status einer Sperre.
+ */
 const getClosureStatus = (startDate: Timestamp, endDate: Timestamp): ClosureStatus => {
     const now = new Date()
     const start = startDate.toDate()
     const end = endDate.toDate()
 
-    if (now < start) {
-        return 'Geplant'
-    }
-
-    if (now > end) {
-        return 'Beendet'
-    }
-
+    if (now < start) return 'Geplant'
+    if (now > end) return 'Beendet'
     return 'Aktiv'
 }
 
+/**
+ * Gibt CSS-Klassen für das Status-Badge zurück.
+ */
 const getStatusClasses = (status: ClosureStatus) => {
     switch (status.toLocaleLowerCase()) {
         case 'aktiv':
@@ -103,13 +144,29 @@ const getStatusClasses = (status: ClosureStatus) => {
     }
 }
 
+/** Google Maps Libraries */
 const libraries: 'places'[] = ['places']
 
+/** Containerstyle für die Umfahrungskarte */
 const alternativeMapContainerStyle = {
     width: '100%',
     height: '280px',
 }
 
+/**
+ * Detailansicht einer Sperre.
+ *
+ * Features:
+ * - Lädt Sperrendaten aus Firestore anhand der URL-Parameter
+ * - Berechtigungsprüfung: Nur eigene Sperren sind sichtbar
+ * - Kartenanzeige mit allen Koordinaten
+ * - Detailkarten für Zeitraum und Ort
+ * - Fotogalerie mit Lightbox-Links
+ * - Separate Karte für Umfahrungsempfehlung
+ * - Navigation zu Bearbeiten-Seite
+ *
+ * @returns Die Sperren-Detailseite
+ */
 export function ClosureDetailPage() {
 
     const {closureId} = useParams()
@@ -119,11 +176,15 @@ export function ClosureDetailPage() {
     const [isLoading, setIsLoading] = useState<boolean>(true)
     const [errorMessage, setErrorMessage] = useState<string>('')
 
+    /** Google Maps API Loader */
     const {isLoaded: isMapLoaded} = useJsApiLoader({
         googleMapsApiKey: import.meta.env.VITE_GOOGLE_PLACES_API_KEY,
         libraries,
     })
 
+    /**
+     * Lädt die Sperre aus Firestore und prüft Berechtigungen.
+     */
     useEffect(() => {
         const loadClosure = async () => {
             if (!closureId) {
@@ -154,6 +215,7 @@ export function ClosureDetailPage() {
                     ...closureDocument.data(),
                 } as ClosureDetail
 
+                // Berechtigungsprüfung
                 if (loadedClosure.createdBy !== currentUser.uid) {
                     setErrorMessage('Sie haben keine Berechtigung, diese Sperre anzuzeigen.')
                     setIsLoading(false)
@@ -173,6 +235,7 @@ export function ClosureDetailPage() {
         void loadClosure()
     }, [closureId])
 
+    // Ladezustand
     if (isLoading) {
         return (
             <section
@@ -184,6 +247,7 @@ export function ClosureDetailPage() {
         )
     }
 
+    // Fehlerzustand
     if (errorMessage || !closure) {
         return (
             <section className='grid gap-4'>
@@ -207,6 +271,7 @@ export function ClosureDetailPage() {
 
     const status = getClosureStatus(closure.startDate, closure.endDate)
 
+    /** Normalisierte Standortdaten für ClosureLocationMap */
     const locationValue: ClosureLocationValue = {
         geometryType: closure.geometryType ?? 'point',
         latitude: closure.latitude ?? null,
@@ -217,6 +282,7 @@ export function ClosureDetailPage() {
 
     const hasAlternativeRoute = closure.alternativeRoute !== null && closure.alternativeRoute !== undefined
 
+    /** Berechnet den Mittelpunkt der Umfahrungsroute für die Karte */
     const alternativeRouteCenter = hasAlternativeRoute && closure.alternativeRoute!.coordinates.length > 0
         ? {
             lat: closure.alternativeRoute!.coordinates.reduce((sum, c) => sum + c.lat, 0) / closure.alternativeRoute!.coordinates.length,
@@ -226,6 +292,10 @@ export function ClosureDetailPage() {
             ? {lat: closure.latitude, lng: closure.longitude}
             : {lat: 48.2082, lng: 16.3738}
 
+    /**
+     * Callback wenn die Umfahrungskarte geladen wurde.
+     * Passt den Viewport an alle Routenpunkte an.
+     */
     const handleAlternativeMapLoad = (map: google.maps.Map) => {
         if (!hasAlternativeRoute || !closure.alternativeRoute?.coordinates.length) {
             return

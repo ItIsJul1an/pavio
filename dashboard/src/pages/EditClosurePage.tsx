@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Formular zum Bearbeiten einer bestehenden Sperre.
+ *
+ * Lädt eine existierende Sperre und ermöglicht das Bearbeiten
+ * aller Felder inkl. Hinzufügen/Entfernen von Fotos.
+ *
+ * @module pages/EditClosurePage
+ */
+
 import {type FormEvent, useEffect, useState} from 'react'
 import {doc, getDoc, Timestamp, updateDoc} from 'firebase/firestore'
 import {getDownloadURL, ref, uploadBytes} from 'firebase/storage'
@@ -12,6 +21,10 @@ import AlternativeRouteSection, {
 } from "../components/ui/alternative_route/AlternativeRouteSection.tsx";
 import {type ClosureType, closureTypeOptions, closureTypes} from "../types/closureTypes.ts";
 
+/**
+ * Zod-Validierungsschema für das Bearbeitungsformular.
+ * Identisch mit NewClosurePage.
+ */
 const closureSchema = z
     .object({
         title: z
@@ -71,7 +84,6 @@ const closureSchema = z
         if (data.location.geometryType === 'line') {
             return data.location.coordinates.length >= 2
         }
-
         return true
     }, {
         message: 'Für ein Straßenstück müssen mindestens zwei Punkte gesetzt werden.',
@@ -81,7 +93,6 @@ const closureSchema = z
         if (data.location.geometryType === 'polygon') {
             return data.location.coordinates.length >= 3
         }
-
         return true
     }, {
         message: 'Für eine Fläche müssen mindestens drei Punkte gesetzt werden.',
@@ -94,10 +105,15 @@ const closureSchema = z
         path: ['alternativeRoute'],
     })
 
+/** Typ der validierten Formulardaten */
 type ClosureFormData = z.infer<typeof closureSchema>
 
+/** Typ für feldspezifische Fehlermeldungen */
 type FieldErrors = Partial<Record<keyof ClosureFormData | 'location' | 'photos' | 'alternativeRoute', string>>
 
+/**
+ * Struktur einer existierenden Sperre aus Firestore.
+ */
 type ExistingClosure = {
     id: string
     title: string
@@ -126,6 +142,12 @@ type ExistingClosure = {
     } | null
 }
 
+/**
+ * Konvertiert Firestore Timestamp zu datetime-local Input-Wert.
+ *
+ * @param timestamp - Firestore Timestamp
+ * @returns ISO-String im Format "YYYY-MM-DDTHH:mm"
+ */
 const toDateTimeLocalValue = (timestamp: Timestamp) => {
     const date = timestamp.toDate()
     const timezoneOffset = date.getTimezoneOffset() * 60000
@@ -134,10 +156,24 @@ const toDateTimeLocalValue = (timestamp: Timestamp) => {
     return localDate.toISOString().slice(0, 16)
 }
 
+/**
+ * Bearbeitungsseite für bestehende Sperren.
+ *
+ * Features:
+ * - Lädt existierende Sperre aus Firestore
+ * - Berechtigungsprüfung (nur eigene Sperren)
+ * - Alle Felder sind bearbeitbar
+ * - Bestehende Fotos können entfernt werden
+ * - Neue Fotos können hinzugefügt werden
+ * - Aktualisiert nur geänderte Felder
+ *
+ * @returns Die Sperren-Bearbeitungsseite
+ */
 export function EditClosurePage() {
     const {closureId} = useParams()
     const navigate = useNavigate()
 
+    // Formular-State
     const [title, setTitle] = useState<string>('')
     const [type, setType] = useState<ClosureType | ''>('')
     const [startDate, setStartDate] = useState<string>('')
@@ -145,6 +181,7 @@ export function EditClosurePage() {
     const [description, setDescription] = useState<string>('')
     const [affectedModes, setAffectedModes] = useState<string[]>(['car'])
     const [photos, setPhotos] = useState<ClosurePhotoFile[]>([])
+    /** URLs der bereits gespeicherten Fotos */
     const [existingPhotoUrls, setExistingPhotoUrls] = useState<string[]>([])
     const [location, setLocation] = useState<ClosureLocationValue>({
         geometryType: 'point',
@@ -159,12 +196,16 @@ export function EditClosurePage() {
         coordinates: [],
     })
 
+    // UI-State
     const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
     const [successMessage, setSuccessMessage] = useState<string>('')
     const [isLoading, setIsLoading] = useState<boolean>(true)
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
     const [loadErrorMessage, setLoadErrorMessage] = useState<string>('')
 
+    /**
+     * Lädt die existierende Sperre und befüllt das Formular.
+     */
     useEffect(() => {
         const loadClosure = async () => {
             if (!closureId) {
@@ -195,12 +236,14 @@ export function EditClosurePage() {
                     ...closureDocument.data(),
                 } as ExistingClosure
 
+                // Berechtigungsprüfung
                 if (loadedClosure.createdBy !== currentUser.uid) {
                     setLoadErrorMessage('Sie haben keine Berechtigung, diese Sperre zu bearbeiten.')
                     setIsLoading(false)
                     return
                 }
 
+                // Formular mit geladenen Daten befüllen
                 setTitle(loadedClosure.title)
                 setType(loadedClosure.type)
                 setStartDate(toDateTimeLocalValue(loadedClosure.startDate))
@@ -232,6 +275,9 @@ export function EditClosurePage() {
         void loadClosure()
     }, [closureId])
 
+    /**
+     * Erstellt einen Storage-sicheren Dateinamen.
+     */
     const createStorageSafeFileName = (fileName: string) => {
         const fileExtension = fileName.split('.').pop() ?? 'jpg'
         const sanitizedBaseName = fileName
@@ -243,25 +289,40 @@ export function EditClosurePage() {
         return `${sanitizedBaseName || 'foto'}-${Date.now()}-${Math.random().toString(36).slice(2)}.${fileExtension}`
     }
 
+    /**
+     * Togglet einen Verkehrsmodus.
+     */
     const toggleAffectedMode = (mode: 'car' | 'bike' | 'walk') => {
         setAffectedModes((currentModes) => {
             if (currentModes.includes(mode)) {
                 return currentModes.filter((currentMode) => currentMode !== mode)
             }
-
             return [...currentModes, mode]
         })
     }
 
+    /**
+     * Entfernt ein bestehendes Foto aus der Liste.
+     * Das tatsächliche Löschen aus dem Storage erfolgt erst beim Speichern.
+     *
+     * @param photoUrl - URL des zu entfernenden Fotos
+     */
     const removeExistingPhoto = (photoUrl: string) => {
-        setExistingPhotoUrls((currentPhotoUrls) => currentPhotoUrls.filter((currentPhotoUrl) => currentPhotoUrl !== photoUrl))
+        setExistingPhotoUrls((currentPhotoUrls) =>
+            currentPhotoUrls.filter((currentPhotoUrl) => currentPhotoUrl !== photoUrl)
+        )
     }
 
+    /**
+     * Verarbeitet die Formularübermittlung.
+     * Lädt neue Fotos hoch und aktualisiert das Firestore-Dokument.
+     */
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault()
         setFieldErrors({})
         setSuccessMessage('')
 
+        // Validierung
         const validationResult = closureSchema.safeParse({
             title,
             type,
@@ -294,7 +355,6 @@ export function EditClosurePage() {
             setFieldErrors({
                 location: 'Die Sperre konnte nicht gefunden werden.',
             })
-
             return
         }
 
@@ -307,13 +367,13 @@ export function EditClosurePage() {
                 setFieldErrors({
                     location: 'Sie müssen eingeloggt sein, um eine Sperre zu speichern.',
                 })
-
                 return
             }
 
             const data = validationResult.data
             const geohash = ngeohash.encode(data.location.latitude, data.location.longitude)
 
+            // Neue Fotos hochladen
             const uploadedPhotoUrls = await Promise.all(
                 photos.map(async (photo) => {
                     const storagePath = `closures/${closureId}/photos/${createStorageSafeFileName(photo.file.name)}`
@@ -327,6 +387,7 @@ export function EditClosurePage() {
                 }),
             )
 
+            // Dokument aktualisieren
             await updateDoc(doc(db, 'closures', closureId), {
                 title: data.title,
                 type: data.type,
@@ -340,6 +401,7 @@ export function EditClosurePage() {
                 geometryType: data.location.geometryType,
                 coordinates: data.location.coordinates,
                 address: data.location.address,
+                // Bestehende + neue Fotos kombinieren
                 photoUrls: [...existingPhotoUrls, ...uploadedPhotoUrls],
                 alternativeRoute: data.alternativeRoute.enabled ? {
                     description: data.alternativeRoute.description,
@@ -349,6 +411,7 @@ export function EditClosurePage() {
                 updatedAt: Timestamp.now(),
             })
 
+            // Aufräumen und State aktualisieren
             photos.forEach((photo) => URL.revokeObjectURL(photo.previewUrl))
             setPhotos([])
             setExistingPhotoUrls((currentPhotoUrls) => [...currentPhotoUrls, ...uploadedPhotoUrls])

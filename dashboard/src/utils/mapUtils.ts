@@ -1,12 +1,34 @@
+/**
+ * @fileoverview Utility-Funktionen für Kartenberechnungen.
+ *
+ * Stellt mathematische Funktionen für Koordinatenberechnungen,
+ * Distanzmessungen und Kartenanpassungen bereit.
+ *
+ * @module utils/mapUtils
+ */
+
 import type {Coordinate} from '../types/mapTypes.ts'
 
+/**
+ * Berechnet den geografischen Mittelpunkt aus mehreren Koordinaten.
+ *
+ * Verwendet eine einfache arithmetische Mittelwertberechnung,
+ * die für kleine Gebiete ausreichend genau ist.
+ *
+ * @param coordinates - Array von Koordinaten
+ * @returns Mittelpunkt-Koordinate oder {lat: 0, lng: 0} bei leerem Array
+ *
+ * @example
+ * const center = calculateCenter([
+ *   { lat: 48.2, lng: 16.3 },
+ *   { lat: 48.3, lng: 16.4 }
+ * ])
+ * // => { lat: 48.25, lng: 16.35 }
+ */
 export const calculateCenter = (coordinates: Coordinate[]): Coordinate => {
-    if (coordinates.length === 0) {
-        return {lat: 0, lng: 0}
-    }
+    if (coordinates.length === 0) return {lat: 0, lng: 0}
 
-    const total = coordinates.reduce(
-        (sum, coord) => ({
+    const total = coordinates.reduce((sum, coord) => ({
             lat: sum.lat + coord.lat,
             lng: sum.lng + coord.lng,
         }),
@@ -19,6 +41,23 @@ export const calculateCenter = (coordinates: Coordinate[]): Coordinate => {
     }
 }
 
+/**
+ * Berechnet die Distanz zwischen zwei Koordinaten in Metern.
+ *
+ * Verwendet die Haversine-Formel für präzise Entfernungsberechnung
+ * auf der Erdoberfläche unter Berücksichtigung der Erdkrümmung.
+ *
+ * @param firstPoint - Erste Koordinate
+ * @param secondPoint - Zweite Koordinate
+ * @returns Distanz in Metern
+ *
+ * @example
+ * const distance = getDistanceInMeters(
+ *   { lat: 48.2082, lng: 16.3738 }, // Wien
+ *   { lat: 48.1351, lng: 11.5820 }  // München
+ * )
+ * // => ca. 356.000 Meter
+ */
 export const getDistanceInMeters = (
     firstPoint: Coordinate,
     secondPoint: Coordinate
@@ -41,6 +80,20 @@ export const getDistanceInMeters = (
     return earthRadiusInMeters * angularDistance
 }
 
+/**
+ * Passt den Kartenausschnitt an, um alle Koordinaten sichtbar zu machen.
+ *
+ * Bei einem einzelnen Punkt wird auf diesen zentriert und ein
+ * fester Zoom-Level gesetzt. Bei mehreren Punkten werden die
+ * Bounds berechnet und mit Padding angewendet.
+ *
+ * @param map - Google Maps Instanz
+ * @param coordinates - Array von anzuzeigenden Koordinaten
+ * @param padding - Abstand zum Kartenrand in Pixeln (Standard: 56)
+ *
+ * @example
+ * fitMapToBounds(mapInstance, closureCoordinates, 40)
+ */
 export const fitMapToBounds = (
     map: google.maps.Map,
     coordinates: Coordinate[],

@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Formular zum Erstellen einer neuen Sperre.
+ *
+ * Mehrstufiges Formular mit Standortauswahl auf der Karte,
+ * Detaileingaben, Foto-Upload und optionaler Umfahrungsroute.
+ *
+ * @module pages/NewClosurePage
+ */
+
 import {type FormEvent, useEffect, useState} from 'react'
 import {addDoc, collection, doc, getDoc, Timestamp, updateDoc} from 'firebase/firestore'
 import {getDownloadURL, ref, uploadBytes} from 'firebase/storage'
@@ -11,7 +20,15 @@ import AlternativeRouteSection, {
 } from "../components/ui/alternative_route/AlternativeRouteSection.tsx";
 import {type ClosureType, closureTypeOptions, closureTypes} from "../types/closureTypes.ts";
 
-
+/**
+ * Zod-Validierungsschema für das Sperrformular.
+ *
+ * Validiert alle Pflichtfelder und enthält Custom-Refinements für:
+ * - Adresse muss ausgefüllt sein
+ * - Endzeit muss nach Startzeit liegen
+ * - Mindestanzahl Punkte für Linien (2) und Polygone (3)
+ * - Mindestlänge der Umfahrungsbeschreibung wenn aktiviert
+ */
 const closureSchema = z
     .object({
         title: z
@@ -59,6 +76,7 @@ const closureSchema = z
             })),
         }),
     })
+    // Custom Validierungen
     .refine((data) => data.location.address.trim().length > 0, {
         message: 'Bitte wählen Sie eine Adresse über die Suche aus.',
         path: ['location'],
@@ -71,7 +89,6 @@ const closureSchema = z
         if (data.location.geometryType === 'line') {
             return data.location.coordinates.length >= 2
         }
-
         return true
     }, {
         message: 'Für ein Straßenstück müssen mindestens zwei Punkte gesetzt werden.',
@@ -81,7 +98,6 @@ const closureSchema = z
         if (data.location.geometryType === 'polygon') {
             return data.location.coordinates.length >= 3
         }
-
         return true
     }, {
         message: 'Für eine Fläche müssen mindestens drei Punkte gesetzt werden.',
@@ -94,13 +110,37 @@ const closureSchema = z
         path: ['alternativeRoute'],
     })
 
+/** Typ der validierten Formulardaten */
 type ClosureFormData = z.infer<typeof closureSchema>
 
+/** Typ für feldspezifische Fehlermeldungen */
 type FieldErrors = Partial<Record<keyof ClosureFormData | 'location' | 'photos' | 'alternativeRoute', string>>
 
+/**
+ * Formular zum Erstellen einer neuen Sperre.
+ *
+ * Workflow:
+ * 1. Standort auf der Karte markieren und Adresse suchen
+ * 2. Details eingeben (Titel, Typ, Zeitraum, Beschreibung, Verkehrsmodi)
+ * 3. Optional: Fotos hochladen (automatische Komprimierung)
+ * 4. Optional: Umfahrungsempfehlung hinzufügen
+ * 5. Speichern in Firestore mit Geohash für Geo-Queries
+ *
+ * Features:
+ * - Clientseitige Validierung mit Zod
+ * - Automatische Geohash-Berechnung für Geo-Queries
+ * - Foto-Upload mit Komprimierung zu Firebase Storage
+ * - Gemeinde-Metadaten aus Custom Claims
+ * - Formular-Reset nach erfolgreichem Speichern
+ *
+ * @returns Die Neue-Sperre-Seite
+ */
 export function NewClosurePage() {
 
+    // Gemeinde-Informationen aus Custom Claims
     const [gemeinde, setGemeinde] = useState<{ id: string; name: string } | null>(null)
+
+    // Formular-State für alle Eingabefelder
     const [title, setTitle] = useState<string>('')
     const [type, setType] = useState<ClosureType | ''>('')
     const [startDate, setStartDate] = useState<string>('')
@@ -121,10 +161,14 @@ export function NewClosurePage() {
         coordinates: [],
     })
 
+    // UI-State
     const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
     const [successMessage, setSuccessMessage] = useState<string>('')
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
 
+    /**
+     * Lädt Gemeindeinformationen aus Firebase Custom Claims.
+     */
     useEffect(() => {
         const loadGemeinde = async () => {
             const user = auth.currentUser
@@ -150,6 +194,13 @@ export function NewClosurePage() {
         void loadGemeinde()
     }, [])
 
+    /**
+     * Erstellt einen Storage-sicheren Dateinamen für Uploads.
+     * Entfernt Sonderzeichen und fügt Timestamp + Random-ID hinzu.
+     *
+     * @param fileName - Originaler Dateiname
+     * @returns Sanitierter Dateiname
+     */
     const createStorageSafeFileName = (fileName: string) => {
         const fileExtension = fileName.split('.').pop() ?? 'jpg'
         const sanitizedBaseName = fileName
@@ -161,21 +212,36 @@ export function NewClosurePage() {
         return `${sanitizedBaseName || 'foto'}-${Date.now()}-${Math.random().toString(36).slice(2)}.${fileExtension}`
     }
 
+    /**
+     * Togglet einen Verkehrsmodus in der Auswahl.
+     *
+     * @param mode - Der zu togglende Modus
+     */
     const toggleAffectedMode = (mode: 'car' | 'bike' | 'walk') => {
         setAffectedModes((currentModes) => {
             if (currentModes.includes(mode)) {
                 return currentModes.filter((currentMode) => currentMode !== mode)
             }
-
             return [...currentModes, mode]
         })
     }
 
+    /**
+     * Verarbeitet die Formularübermittlung.
+     *
+     * Workflow:
+     * 1. Clientseitige Validierung
+     * 2. Dokument in Firestore erstellen
+     * 3. Fotos zu Firebase Storage hochladen
+     * 4. Dokument mit Foto-URLs aktualisieren
+     * 5. Formular zurücksetzen
+     */
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault()
         setFieldErrors({})
         setSuccessMessage('')
 
+        // Validierung
         const validationResult = closureSchema.safeParse({
             title,
             type,
@@ -213,13 +279,15 @@ export function NewClosurePage() {
                 setFieldErrors({
                     location: 'Sie müssen eingeloggt sein, um eine Sperre zu speichern.',
                 })
-
                 return
             }
 
             const data = validationResult.data
+
+            // Geohash für Geo-Queries berechnen
             const geohash = ngeohash.encode(data.location.latitude, data.location.longitude)
 
+            // Dokument erstellen (ohne Fotos)
             const closureDocumentRef = await addDoc(collection(db, 'closures'), {
                 title: data.title,
                 type: data.type,
@@ -247,6 +315,7 @@ export function NewClosurePage() {
                 updatedAt: Timestamp.now(),
             })
 
+            // Fotos hochladen
             const photoUrls = await Promise.all(
                 photos.map(async (photo) => {
                     const storagePath = `closures/${closureDocumentRef.id}/photos/${createStorageSafeFileName(photo.file.name)}`
@@ -260,6 +329,7 @@ export function NewClosurePage() {
                 }),
             )
 
+            // Dokument mit Foto-URLs aktualisieren
             if (photoUrls.length > 0) {
                 await updateDoc(doc(db, 'closures', closureDocumentRef.id), {
                     photoUrls,
@@ -267,6 +337,7 @@ export function NewClosurePage() {
                 })
             }
 
+            // Erfolg: Formular zurücksetzen
             setSuccessMessage('Sperre wurde erfolgreich gespeichert.')
             setTitle('')
             setType('')

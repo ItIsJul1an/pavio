@@ -1,3 +1,17 @@
+/**
+ * @fileoverview Typdefinitionen für Sperrentypen (Closure Types).
+ *
+ * Definiert alle verfügbaren Kategorien von Straßensperren und
+ * stellt typsichere Optionen für Formulare und Filterung bereit.
+ *
+ * @module types/closureTypes
+ */
+
+/**
+ * Verfügbare Sperrentypen mit Wert und deutschem Label.
+ *
+ * Wird als `const` deklariert, um Literal Types zu erhalten.
+ */
 const closureTypeOptions = [
     {
         value: 'construction',
@@ -45,13 +59,31 @@ const closureTypeOptions = [
     },
 ] as const
 
+/**
+ * Array aller Sperrentyp-Werte als Tuple.
+ * Wird für Zod-Validierung mit `z.enum()` benötigt.
+ */
 const closureTypes = closureTypeOptions.map((option) => option.value) as [
     ClosureType,
     ...ClosureType[],
 ]
 
+/**
+ * Union Type aller möglichen Sperrentyp-Werte.
+ *
+ * @example
+ * const myType: ClosureType = 'construction' // ✓ gültig
+ * const invalid: ClosureType = 'unknown'     // ✗ TypeScript-Fehler
+ */
 type ClosureType = typeof closureTypeOptions[number]['value']
 
+/**
+ * Mapping von Sperrentyp-Wert zu deutschem Label.
+ * Ermöglicht einfache Anzeige des lesbaren Namens.
+ *
+ * @example
+ * closureTypeLabels['construction'] // => 'Baustelle'
+ */
 const closureTypeLabels: Record<ClosureType, string> = Object.fromEntries(
     closureTypeOptions.map((option) => [option.value, option.label]),
 ) as Record<ClosureType, string>

@@ -9,6 +9,23 @@ import {ClosureDetailPage} from './pages/ClosureDetailsPage.tsx'
 import {EditClosurePage} from './pages/EditClosurePage.tsx'
 import SettingsPage from './pages/SettingsPage.tsx'
 
+
+/**
+ * Haupt-App-Komponente mit Routing-Konfiguration.
+ *
+ * Routen-Struktur:
+ * - `/login` – Öffentliche Login-Seite
+ * - `/` – Geschützter Dashboard-Bereich (erfordert Authentifizierung)
+ *   - `/` – Dashboard-Startseite mit Übersicht
+ *   - `/sperren` – Liste aller Sperren
+ *   - `/sperren/neu` – Neue Sperre erstellen
+ *   - `/sperren/:closureId` – Detailansicht einer Sperre
+ *   - `/sperren/:closureId/bearbeiten` – Sperre bearbeiten
+ *   - `/einstellungen` – Gemeinde-Einstellungen
+ * - `*` – Fallback-Redirect zur Startseite
+ *
+ * @returns {JSX.Element} Die konfigurierte Routes-Komponente
+ */
 const App = () => {
 
     return (

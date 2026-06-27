@@ -1,23 +1,49 @@
+/**
+ * @fileoverview Interaktiver Karten-Editor für Geometrien.
+ *
+ * Kombiniert die Toolbar und den Map-Renderer zu einem
+ * vollständigen Editor für Punkte, Linien und Polygone.
+ *
+ * @module components/form/map/MapEditor
+ */
+
 import type {Coordinate, GeometryMode, MapEditorConfig} from '../../../types/mapTypes'
 import {DEFAULT_CENTER} from '../../../types/mapTypes'
 import {useMapEditor} from '../../../hooks/useMapEditor'
 import {MapEditorToolbar} from './MapEditorToolbar'
 import {MapRenderer} from './MapRenderer'
 
+/**
+ * Props für die MapEditor-Komponente.
+ */
 export interface MapEditorProps {
+    /** Aktuelle Koordinaten der gezeichneten Geometrie */
     coordinates: Coordinate[]
+    /** Aktueller Geometriemodus */
     geometryMode: GeometryMode
+    /** Callback bei Koordinatenänderung, optional mit Adresse */
     onChange: (coordinates: Coordinate[], address?: string) => void
+    /** Callback bei Geometriemodus-Wechsel */
     onGeometryModeChange?: (mode: GeometryMode) => void
+    /** Partielle Konfiguration (wird mit Defaults gemerged) */
     config?: Partial<MapEditorConfig>
+    /** Initiales Kartenzentrum */
     initialCenter?: Coordinate | null
+    /** Vorausgefüllter Wert für das Suchfeld */
     defaultSearchValue?: string
+    /** Titel für Marker-Tooltips */
     title?: string
+    /** Nur-Lese-Modus (keine Bearbeitung möglich) */
     readOnly?: boolean
+    /** Zeigt Fehler-Styling an */
     hasError?: boolean
+    /** Aktiviert automatisches Schließen von Linien zu Polygonen */
     autoClosePolygon?: boolean
 }
 
+/**
+ * Standard-Konfiguration für den MapEditor.
+ */
 const DEFAULT_CONFIG: MapEditorConfig = {
     availableModes: ['point', 'line', 'polygon'],
     strokeColor: '#e23b4b',
@@ -31,6 +57,28 @@ const DEFAULT_CONFIG: MapEditorConfig = {
     mapHeight: '420px',
 }
 
+/**
+ * Vollständiger Karten-Editor mit Toolbar und Karte.
+ *
+ * Features:
+ * - Adresssuche via Google Places Autocomplete
+ * - Wechsel zwischen Punkt-, Linien- und Polygon-Modus
+ * - Klick auf Karte zum Hinzufügen von Punkten
+ * - Punkte entfernen oder komplett zurücksetzen
+ * - Nur-Lese-Modus für Detailansichten
+ * - Automatisches Polygon-Schließen bei Klick nahe Startpunkt
+ *
+ * @param props - Komponenten-Props
+ * @returns Der vollständige MapEditor
+ *
+ * @example
+ * <MapEditor
+ *   coordinates={coordinates}
+ *   geometryMode="line"
+ *   onChange={(coords, addr) => setLocation({ coordinates: coords, address: addr })}
+ *   config={{ markerColor: '#10b981' }}
+ * />
+ */
 const MapEditor = ({
                        coordinates,
                        geometryMode,
@@ -45,8 +93,10 @@ const MapEditor = ({
                        autoClosePolygon = false,
                    }: MapEditorProps) => {
 
+    // Konfiguration mit Defaults zusammenführen
     const config: MapEditorConfig = {...DEFAULT_CONFIG, ...configOverrides}
 
+    // Hook für die gesamte Editor-Logik
     const {
         searchInputRef,
         isLoaded,
@@ -68,6 +118,7 @@ const MapEditor = ({
         onGeometryModeChange,
     })
 
+    // Fehler beim Laden der Google Maps API
     if (loadError) {
         return (
             <div
@@ -79,6 +130,7 @@ const MapEditor = ({
         )
     }
 
+    // Ladeindikator während API lädt
     if (!isLoaded) {
         return (
             <div
@@ -95,6 +147,7 @@ const MapEditor = ({
             hasError ? 'border-red-400' : 'border-pavio-border'
         }`}>
 
+            {/* Toolbar nur im Bearbeitungsmodus anzeigen */}
             {
                 !readOnly && (
                     <MapEditorToolbar config={config}
@@ -111,6 +164,7 @@ const MapEditor = ({
                 )
             }
 
+            {/* Die eigentliche Google Map mit Markern und Geometrien */}
             <MapRenderer config={config}
                          coordinates={coordinates}
                          geometryMode={geometryMode}

@@ -1,34 +1,80 @@
+/**
+ * @fileoverview Toolbar-Komponente für den MapEditor.
+ *
+ * Enthält Suchfeld, Modus-Buttons und Aktions-Buttons
+ * zur Steuerung des Karten-Editors.
+ *
+ * @module components/form/map/MapEditorToolbar
+ */
+
 import type {RefObject} from 'react'
 import {Autocomplete} from '@react-google-maps/api'
 import {CircleDot, MapPin, Pentagon, Route, Trash2} from 'lucide-react'
 import type {Coordinate, GeometryMode, MapEditorConfig} from '../../../types/mapTypes'
 
+/**
+ * Konfiguration für einen Geometriemodus-Button.
+ */
 type GeometryModeButton = {
+    /** Zugehöriger Geometriemodus */
     mode: GeometryMode
+    /** Lucide Icon-Komponente */
     icon: typeof CircleDot
+    /** Tooltip-Text */
     title: string
 }
 
+/**
+ * Vordefinierte Buttons für die Geometriemodi.
+ */
 const GEOMETRY_MODE_BUTTONS: GeometryModeButton[] = [
     {mode: 'point', icon: CircleDot, title: 'Punkt'},
     {mode: 'line', icon: Route, title: 'Straßenstück'},
     {mode: 'polygon', icon: Pentagon, title: 'Fläche'},
 ]
 
+/**
+ * Props für die MapEditorToolbar-Komponente.
+ */
 interface MapEditorToolbarProps {
+    /** Editor-Konfiguration */
     config: MapEditorConfig
+    /** Aktuell ausgewählter Geometriemodus */
     geometryMode: GeometryMode
+    /** Aktuelle Koordinaten (für Button-Deaktivierung) */
     coordinates: Coordinate[]
+    /** Ref zum Suchfeld-Input */
     searchInputRef: RefObject<HTMLInputElement | null>
+    /** Vorausgefüllter Suchwert */
     defaultSearchValue?: string
+    /** Fehler-Zustand für Styling */
     hasError?: boolean
+    /** Callback wenn Autocomplete geladen wurde */
     onAutocompleteLoad: (autocomplete: google.maps.places.Autocomplete) => void
+    /** Callback bei Ortsauswahl */
     onPlaceChanged: () => void
+    /** Callback bei Moduswechsel */
     onModeChange: (mode: GeometryMode) => void
+    /** Callback zum Entfernen des letzten Punktes */
     onRemoveLastPoint: () => void
+    /** Callback zum Zurücksetzen aller Punkte */
     onClearAll: () => void
 }
 
+/**
+ * Toolbar für den MapEditor mit Suche und Steuerungselementen.
+ *
+ * Features:
+ * - Google Places Autocomplete-Suchfeld
+ * - Buttons zum Wechseln des Geometriemodus
+ * - Button zum Entfernen des letzten Punktes
+ * - Button zum Zurücksetzen aller Koordinaten
+ *
+ * Alle Elemente können über die Config ein-/ausgeblendet werden.
+ *
+ * @param props - Komponenten-Props
+ * @returns Die Toolbar-Komponente
+ */
 const MapEditorToolbar = ({
                               config,
                               geometryMode,
@@ -43,15 +89,18 @@ const MapEditorToolbar = ({
                               onClearAll,
                           }: MapEditorToolbarProps) => {
 
+    /** Prüft ob Koordinaten vorhanden sind (für Button-Aktivierung) */
     const hasCoordinates = coordinates.length > 0
 
     return (
         <div className='grid gap-3 p-3 lg:flex lg:items-center lg:gap-2'>
+            {/* Geometriemodus-Buttons */}
             {
                 config.showModeButtons && (
                     <div className='flex shrink-0 items-center gap-2'>
                         {
                             GEOMETRY_MODE_BUTTONS.map((button) => {
+                                // Nur verfügbare Modi anzeigen
                                 if (!config.availableModes.includes(button.mode)) return null
 
                                 const Icon = button.icon
@@ -77,6 +126,7 @@ const MapEditorToolbar = ({
                 )
             }
 
+            {/* Adress-Suchfeld mit Google Places Autocomplete */}
             {
                 config.showSearch && (
                     <div className='min-w-0 lg:flex-1'>
@@ -94,7 +144,9 @@ const MapEditorToolbar = ({
                 )
             }
 
+            {/* Aktions-Buttons */}
             <div className='grid grid-cols-2 gap-2 lg:flex lg:shrink-0 lg:items-center'>
+                {/* Letzten Punkt entfernen */}
                 {
                     config.showRemoveLastButton && (
                         <button type='button'
@@ -107,6 +159,7 @@ const MapEditorToolbar = ({
                     )
                 }
 
+                {/* Alle Punkte zurücksetzen */}
                 {
                     config.showClearButton && (
                         <button type='button'

@@ -1,13 +1,43 @@
+/**
+ * @fileoverview Login-Seite für die Gemeinde-Dashboard-Authentifizierung.
+ *
+ * Stellt ein Anmeldeformular mit E-Mail und Passwort bereit.
+ * Verwendet Firebase Authentication und Zod für clientseitige Validierung.
+ *
+ * @module pages/LoginPage
+ */
+
 import {signInWithEmailAndPassword} from 'firebase/auth'
 import {type FormEvent, useState} from 'react'
 import {Navigate, useNavigate} from 'react-router-dom'
 import {z} from 'zod'
 import {auth} from '../firebase/firebase'
 
+/**
+ * Login-Seite mit Formularvalidierung und Firebase-Authentifizierung.
+ *
+ * Features:
+ * - E-Mail und Passwort Eingabefelder
+ * - Clientseitige Validierung mit Zod
+ * - Feldspezifische Fehlermeldungen
+ * - Automatischer Redirect wenn bereits eingeloggt
+ * - Loading-State während der Anmeldung
+ * - Link zur Passwort-Vergessen-Seite
+ *
+ * @returns Die Login-Seite oder Redirect zum Dashboard
+ *
+ * @example
+ * // Routing-Konfiguration
+ * <Route path='/login' element={<LoginPage />} />
+ */
 const LoginPage = () => {
 
     const navigate = useNavigate()
 
+    /**
+     * Zod-Validierungsschema für Login-Formulardaten.
+     * Prüft E-Mail-Format und Mindestlänge des Passworts.
+     */
     const loginSchema = z.object({
         email: z
             .string()
@@ -20,19 +50,28 @@ const LoginPage = () => {
             .min(6, 'Das Passwort muss mindestens 6 Zeichen lang sein.'),
     })
 
+    /** Typ der validierten Formulardaten */
     type LoginFormData = z.infer<typeof loginSchema>
 
+    // Formular-State
     const [email, setEmail] = useState<string>('')
     const [password, setPassword] = useState<string>('')
     const [errorMessage, setErrorMessage] = useState<string>('')
     const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof LoginFormData, string>>>({})
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
 
+    /**
+     * Verarbeitet die Formularübermittlung.
+     * Validiert die Eingaben und authentifiziert den Benutzer bei Firebase.
+     *
+     * @param event - Das Submit-Event des Formulars
+     */
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault()
         setErrorMessage('')
         setFieldErrors({})
 
+        // Clientseitige Validierung
         const validationResult = loginSchema.safeParse({
             email,
             password,
@@ -52,6 +91,7 @@ const LoginPage = () => {
         setIsSubmitting(true)
 
         try {
+            // Firebase Authentication
             await signInWithEmailAndPassword(
                 auth,
                 validationResult.data.email,
@@ -65,6 +105,7 @@ const LoginPage = () => {
         }
     }
 
+    // Bereits eingeloggt → Redirect zum Dashboard
     if (auth.currentUser) {
         return <Navigate to='/' replace/>
     }
@@ -73,6 +114,7 @@ const LoginPage = () => {
         <main className='grid min-h-screen place-items-center bg-pavio-bg px-6 py-10'>
             <section
                 className='w-full max-w-105 rounded-[22px] bg-white px-8 py-9 shadow-[0_24px_60px_rgba(20,14,35,0.18)]'>
+                {/* Header mit Branding */}
                 <div className='mb-7 text-center'>
                     <h1 className='mb-4 text-3xl font-black tracking-[-0.04em] text-[#130b2f]'>
                         PAVIO
@@ -85,7 +127,9 @@ const LoginPage = () => {
                     </p>
                 </div>
 
+                {/* Login-Formular */}
                 <form className='grid gap-5' onSubmit={handleSubmit}>
+                    {/* E-Mail Eingabefeld */}
                     <label className='grid gap-2 text-sm font-semibold text-[#5d5669]'>
                         E-Mail Adresse
                         <input
@@ -107,6 +151,7 @@ const LoginPage = () => {
                         )}
                     </label>
 
+                    {/* Passwort Eingabefeld */}
                     <label className='grid gap-2 text-sm font-semibold text-[#5d5669]'>
                         Passwort
                         <input
@@ -128,12 +173,14 @@ const LoginPage = () => {
                         )}
                     </label>
 
+                    {/* Allgemeine Fehlermeldung (z.B. falsche Zugangsdaten) */}
                     {errorMessage && (
                         <p className='text-sm font-medium text-red-600'>
                             {errorMessage}
                         </p>
                     )}
 
+                    {/* Submit-Button */}
                     <button
                         className='rounded-xl bg-pavio-primary px-5 py-3.5 font-bold text-white transition hover:bg-pavio-primary-hover disabled:cursor-not-allowed disabled:opacity-60'
                         type='submit'
@@ -142,6 +189,7 @@ const LoginPage = () => {
                         {isSubmitting ? 'Einloggen...' : 'Einloggen'}
                     </button>
 
+                    {/* Passwort-Vergessen Link */}
                     <a className='text-sm font-medium text-[#4d42b7] no-underline hover:underline'
                        href='/passwort-vergessen'>
                         Passwort vergessen?

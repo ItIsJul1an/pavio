@@ -1,23 +1,73 @@
+/**
+ * @fileoverview Standort-Auswahl-Komponente für Sperren.
+ *
+ * Wrapper um den MapEditor mit spezieller Logik für die
+ * Sperrenlokalisierung. Unterstützt Lese- und Bearbeitungsmodus.
+ *
+ * @module components/ui/closure_location/ClosureLocationMap
+ */
+
 import {useMemo} from 'react'
 import {MapEditor} from '../../form/map/MapEditor.tsx'
 import type {Coordinate, GeometryMode} from '../../../types/mapTypes.ts'
 
+/**
+ * Wert-Objekt für die Sperrenlokalisierung.
+ * Enthält alle relevanten Standortdaten einer Sperre.
+ */
 export type ClosureLocationValue = {
+    /** Geometrietyp (Punkt, Linie oder Fläche) */
     geometryType: GeometryMode
+    /** Breitengrad des Hauptstandorts (kann null sein) */
     latitude: number | null
+    /** Längengrad des Hauptstandorts (kann null sein) */
     longitude: number | null
+    /** Formatierte Adresse */
     address: string
+    /** Alle Koordinaten der Geometrie */
     coordinates: Coordinate[]
 }
 
+/**
+ * Props für die ClosureLocationMap-Komponente.
+ */
 interface ClosureLocationMapProps {
+    /** Aktueller Standortwert */
     value: ClosureLocationValue
+    /** Modus: 'read' für Anzeige, 'write' für Bearbeitung */
     mode?: 'read' | 'write'
+    /** Callback bei Wertänderung (nur im write-Modus) */
     onChange?: (value: ClosureLocationValue) => void
+    /** Fehlermeldung für Validierung */
     errorMessage?: string
+    /** Titel für Marker-Tooltips */
     title?: string
 }
 
+/**
+ * Standort-Auswahl für Sperren mit Karte und Adresssuche.
+ *
+ * Features:
+ * - Lese-Modus: Zeigt gespeicherte Koordinaten auf der Karte
+ * - Bearbeitungs-Modus: Ermöglicht Auswahl via Suche oder Kartenklick
+ * - Automatisches Polygon-Schließen bei Linien
+ * - Status-Anzeige mit aktueller Auswahl
+ *
+ * @param props - Komponenten-Props
+ * @returns Die Standort-Auswahl-Komponente
+ *
+ * @example
+ * // Bearbeitungsmodus
+ * <ClosureLocationMap
+ *   value={location}
+ *   mode="write"
+ *   onChange={setLocation}
+ *   errorMessage={errors.location}
+ * />
+ *
+ * // Lesemodus
+ * <ClosureLocationMap value={closure.location} mode="read" />
+ */
 const ClosureLocationMap = ({
                                 value,
                                 mode = 'write',
@@ -28,6 +78,10 @@ const ClosureLocationMap = ({
 
     const isReadOnly = mode === 'read'
 
+    /**
+     * Normalisiert Koordinaten aus verschiedenen Quellen.
+     * Priorisiert: coordinates-Array > einzelne lat/lng Werte
+     */
     const normalizedCoordinates = useMemo((): Coordinate[] => {
         if (value.coordinates.length > 0) return value.coordinates
 
@@ -37,6 +91,10 @@ const ClosureLocationMap = ({
         return []
     }, [value.coordinates, value.latitude, value.longitude])
 
+    /**
+     * Handler für Koordinatenänderungen vom MapEditor.
+     * Aktualisiert auch latitude/longitude basierend auf dem ersten Punkt.
+     */
     const handleCoordinatesChange = (coordinates: Coordinate[], address?: string) => {
         if (!onChange) return
 
@@ -47,22 +105,29 @@ const ClosureLocationMap = ({
             latitude: firstCoordinate?.lat ?? null,
             longitude: firstCoordinate?.lng ?? null,
             coordinates,
-            // Wenn eine Adresse mitgegeben wurde, diese verwenden
+            // Adresse nur aktualisieren wenn explizit übergeben
             ...(address !== undefined && {address}),
         })
     }
 
+    /**
+     * Handler für Geometriemodus-Wechsel.
+     * Behält bestehende Koordinaten und Adresse bei.
+     */
     const handleGeometryModeChange = (geometryType: GeometryMode) => {
         if (!onChange) return
 
-        // Nur den Modus ändern, Koordinaten und Adresse beibehalten
         onChange({
             ...value,
             geometryType,
         })
     }
 
+    /**
+     * Rendert Statusinfo über aktuelle Auswahl.
+     */
     const renderStatusInfo = () => {
+        // Lesemodus ohne Koordinaten
         if (isReadOnly && normalizedCoordinates.length === 0) {
             return (
                 <p className="text-sm font-semibold text-pavio-muted">
@@ -71,6 +136,7 @@ const ClosureLocationMap = ({
             )
         }
 
+        // Bearbeitungsmodus mit Koordinaten
         if (!isReadOnly && value.coordinates.length > 0) {
             const geometryLabels: Record<GeometryMode, string> = {
                 point: 'Punkt',
@@ -95,6 +161,7 @@ const ClosureLocationMap = ({
                             ? 'Bitte wählen Sie noch einen konkreten Standort aus!'
                             : value.address}
                     </span>
+                    {/* Hinweis für automatisches Polygon-Schließen */}
                     {value.geometryType === 'line' && value.coordinates.length >= 3 && (
                         <span className="block pt-1 text-xs">
                             Tipp: Klicken Sie nahe an den ersten Punkt, um die Linie automatisch
@@ -110,6 +177,7 @@ const ClosureLocationMap = ({
 
     return (
         <section className="grid gap-4">
+            {/* Überschrift und Beschreibung */}
             <div>
                 <h2 className="text-xl font-black text-pavio-text">
                     {isReadOnly ? 'Lage der Sperre' : '1. Ort markieren'}
@@ -124,6 +192,7 @@ const ClosureLocationMap = ({
                 </p>
             </div>
 
+            {/* Eingebetteter MapEditor */}
             <MapEditor coordinates={normalizedCoordinates}
                        geometryMode={value.geometryType}
                        onChange={handleCoordinatesChange}
@@ -140,12 +209,14 @@ const ClosureLocationMap = ({
                            markerColor: '#e23b4b',
                        }}/>
 
+            {/* Fehlermeldung */}
             {
                 errorMessage && (
                     <p className="text-sm font-medium text-red-600">{errorMessage}</p>
                 )
             }
 
+            {/* Statusinfo */}
             {renderStatusInfo()}
         </section>
     )

@@ -1,26 +1,55 @@
+/**
+ * @fileoverview Einstellungsseite für Gemeinde-Stammdaten.
+ *
+ * Zeigt die offiziellen Gemeindedaten an und ermöglicht das
+ * Bearbeiten von Kontaktdaten und zuständiger Abteilung.
+ *
+ * @module pages/SettingsPage
+ */
+
 import {doc, getDoc, serverTimestamp, updateDoc} from 'firebase/firestore'
 import {type FormEvent, useEffect, useState} from 'react'
 import {auth, db} from '../firebase/firebase'
 
+/**
+ * Einstellungsseite für Gemeinde-Daten.
+ *
+ * Features:
+ * - Lädt Gemeindedaten aus dem municipality-Dokument
+ * - Zeigt offizielle Stammdaten (Name, PLZ, Bezirk, Bundesland) als Read-Only
+ * - Bearbeitbare Felder: Kontakt-E-Mail und zuständige Abteilung
+ * - Gemeinde-ID wird aus Firebase Custom Claims geladen
+ * - Speichert Änderungen in Firestore mit Timestamp
+ *
+ * @returns Die Einstellungsseite
+ */
 const SettingsPage = () => {
 
+    /** Firestore-Dokument-ID der Gemeinde (aus Custom Claims) */
     const [gemeindeId, setGemeindeId] = useState<string | null>(null)
 
-    // Read-only Stammdaten (offiziell)
+    // Offizielle Stammdaten (Read-Only)
     const [name, setName] = useState('')
     const [bezirk, setBezirk] = useState('')
     const [plz, setPlz] = useState('')
     const [bundesland, setBundesland] = useState('')
 
-    // Editierbar
+    // Bearbeitbare Felder
+    /** Öffentliche Kontakt-E-Mail der Gemeinde */
     const [contactEmail, setContactEmail] = useState('')
+    /** Zuständige Abteilung (z.B. "Bauamt") */
     const [department, setDepartment] = useState('')
 
+    // UI-State
     const [isLoading, setIsLoading] = useState(true)
     const [isSaving, setIsSaving] = useState(false)
     const [errorMessage, setErrorMessage] = useState('')
     const [showSuccess, setShowSuccess] = useState(false)
 
+    /**
+     * Lädt die Gemeindedaten beim ersten Rendern.
+     * Die gemeindeId wird aus dem Firebase Custom Claim ausgelesen.
+     */
     useEffect(() => {
         const loadGemeinde = async () => {
             try {
@@ -31,8 +60,8 @@ const SettingsPage = () => {
                     return
                 }
 
-                // gemeindeId steckt im Custom-Claim. Falls noch nicht im
-                // gecachten Token -> einmal mit Force-Refresh nachladen.
+                // gemeindeId aus Custom Claim laden
+                // Falls nicht im Cache, mit Force-Refresh nachladen
                 let tokenResult = await user.getIdTokenResult()
                 let resolvedId = tokenResult.claims.gemeindeId as string | undefined
 
@@ -46,6 +75,7 @@ const SettingsPage = () => {
                     return
                 }
 
+                // Gemeindedaten aus Firestore laden
                 const snapshot = await getDoc(doc(db, 'municipality', resolvedId))
 
                 if (!snapshot.exists()) {
@@ -55,6 +85,7 @@ const SettingsPage = () => {
 
                 const data = snapshot.data()
 
+                // State mit geladenen Daten befüllen
                 setGemeindeId(resolvedId)
                 setName(typeof data.name === 'string' ? data.name : '')
                 setBezirk(typeof data.bezirk === 'string' ? data.bezirk : '')
@@ -72,6 +103,11 @@ const SettingsPage = () => {
         void loadGemeinde()
     }, [])
 
+    /**
+     * Speichert die bearbeitbaren Felder in Firestore.
+     *
+     * @param event - Das Submit-Event des Formulars
+     */
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault()
 
@@ -98,6 +134,7 @@ const SettingsPage = () => {
 
     return (
         <section className='grid gap-6'>
+            {/* Header */}
             <div>
                 <p className='mb-1 text-sm font-bold uppercase tracking-[0.08em] text-pavio-muted'>
                     Administration
@@ -110,16 +147,18 @@ const SettingsPage = () => {
             <section
                 className='rounded-[18px] border border-pavio-border bg-white p-6 shadow-[0_14px_30px_rgba(35,27,50,0.06)]'>
 
+                {/* Ladezustand */}
                 {
                     isLoading ? (
                         <p className='font-semibold text-pavio-muted'>Lade Gemeinde-Daten...</p>
                     ) : !gemeindeId ? (
+                        // Fehlerzustand: Keine Gemeinde verknüpft
                         <p className='text-sm font-medium text-red-600'>
                             {errorMessage || 'Gemeinde-Daten nicht verfügbar.'}
                         </p>
                     ) : (
                         <div className='grid gap-6'>
-                            {/* Stammdaten-Kopf */}
+                            {/* Gemeinde-Header mit Logo und Stammdaten */}
                             <div className='flex flex-wrap items-center gap-3 border-b border-pavio-border pb-5'>
                                 <div
                                     className='grid h-12 w-12 place-items-center rounded-xl bg-pavio-primary text-lg font-black text-white'>
@@ -133,7 +172,9 @@ const SettingsPage = () => {
                                 </div>
                             </div>
 
+                            {/* Einstellungsformular */}
                             <form className='grid gap-5' onSubmit={handleSubmit}>
+                                {/* Gemeindename (Read-Only) */}
                                 <label className='grid gap-2 text-sm font-semibold text-[#5d5669]'>
                                     Gemeindename
                                     <input
@@ -147,6 +188,7 @@ const SettingsPage = () => {
                                     </span>
                                 </label>
 
+                                {/* Kontakt-E-Mail (bearbeitbar) */}
                                 <label className='grid gap-2 text-sm font-semibold text-[#5d5669]'>
                                     Kontakt-E-Mail
                                     <input
@@ -163,6 +205,7 @@ const SettingsPage = () => {
                                     </span>
                                 </label>
 
+                                {/* Zuständige Abteilung (bearbeitbar) */}
                                 <label className='grid gap-2 text-sm font-semibold text-[#5d5669]'>
                                     Zuständige Abteilung
                                     <input
@@ -175,12 +218,14 @@ const SettingsPage = () => {
                                         placeholder='z.B. Bauamt'/>
                                 </label>
 
+                                {/* Fehlermeldung */}
                                 {
                                     errorMessage && (
                                         <p className='text-sm font-medium text-red-600'>{errorMessage}</p>
                                     )
                                 }
 
+                                {/* Erfolgsmeldung */}
                                 {
                                     showSuccess && (
                                         <p className='text-sm font-medium text-emerald-600'>
@@ -189,6 +234,7 @@ const SettingsPage = () => {
                                     )
                                 }
 
+                                {/* Speichern-Button */}
                                 <button
                                     className='w-fit rounded-xl bg-pavio-primary px-5 py-3.5 font-bold text-white transition hover:bg-pavio-primary-hover disabled:cursor-not-allowed disabled:opacity-60'
                                     type='submit'
