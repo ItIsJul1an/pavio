@@ -30,13 +30,13 @@ Die öffentlichen Behördendaten haben wir mithilfe einer Registrierung bei der 
 
 **Gemeinden (Dashboard Nutzer*innen)**
 - Gemeindemitarbeitende (Bauamt, Veranstaltungskoordination, Verwaltung)
-- Mittelgroße bis kleine Gmeeinden
+- Mittelgroße bis kleine Gemeinden
 
 ### Kernfunktionalitäten und Features
 **React Native Expo App**
 
 Die Kernfunktionen der App teilen sich wie folgt auf:
-- Eine Kartenasicht mit Map-Marker, die die aktuellen Sperren markieren, sowie eine Start- und Zeileingabe, um eine Route einzugeben
+- Eine Kartenansicht mit Map-Marker, die die aktuellen Sperren markieren, sowie eine Start- und Zieleingabe, um eine Route einzugeben
 - Eine Zeitansicht, die durch Filterung verschiedene Sperreninfos anzeigt: Zukünftige Sperren, Aktuelle Sperren, Meine Routen (Sperren auf den gespeicherten Routen des Users / der Userin) und Baustellen
 - Eine Routenansicht, bei der sich der User oder die Userin ihre selbsterstellten Routen ansehen und bearbeiten kann
 - Ein Profilscreen, bei dem man sehen kann mit welcher E-mail man angemeldet ist, sich abmelden kann und seinen Account löschen kann
@@ -48,16 +48,62 @@ Die Kernfunktionen des Dashboards teilen sich wie folgt auf:
 
 ## Architektur
 
+Pavio ist eine Client-App mit Firebase als Backend-as-a-Service aufgebaut.
 
+### Client (React Native / Expo)
+Der komplette Funktionsumfang läuft am Client:
+- **Expo Router** übernimmt Navigation (Tab- und Auth-Gruppen via `(tabs)` und `(auth)`)
+- Die gesamte Logik (Sperren-Filterung, Routen-Matching, Geospatial-Berechnung) läuft direkt in der App
+- State-Management über React Hook/Context
 
+### Backend (Firebase - BaaS)
+- **Firebase Auth** für Login/Registrierung
+- **Firestore** als Datenbank mit den Collections `closures`, `user_routes` und `user_route_matches`
+- Der Client spricht Firestore direkt an (über Security Rules)
+
+### Datenimport
+- Die Rohdaten (GeoJSON) kommen von *EVIS.AT* und enthalten geplante Sperren/Ereignisse in OÖ
+- Ein einmaliges Node-**Seed-Script** lädt diese Daten in Firestore
+
+### Geospatial-Logik
+- **Turf.js** prüft, ob eine Route von einer Sperre betroffen ist
+- Performance-Optimierung über Bounding-Box-Vorfilterung (anhand der Route) mit Buffer, danach je nach Sperrentyp entweder exakte Polygon-Intersection oder Abstandsmessung zum Sperrenpunkt
+
+### Maps & Location
+- **react-native-maps** (Google Maps SDK) für die Kartendarstellung
+- **Google Places API** für die Adress-Eingabe/Autocomplete bei der Routenerstellung
+- **Google Directions API** für alternative Routenvorschläge bei Sperren auf der eigenen Route
+- **expo-location** als Device API für den GPS-Standort, inkl. Permission-Flow
+
+### Sonstiges
+- **AsyncStorage** für lokale Persistenz (OnBoarding-Status, Region-Cache)
+- Eigenes Theming-System (wird von Betriebssystem gelesen, Dark / Light Mode)
 
 
 ### APIs
+- **Google Places API** – Adress-Autocomplete bei der Routenerstellung (Start/Ziel eingeben)
+- **Google Maps SDK** – Kartendarstellung (Basis für react-native-maps)
+- **Google Directions API** – Berechnung der alternativen Route bei Sperren auf der eigenen Strecke
 
-- **Google Places API**
-- **Google Maps SDK**
 
 ### Libraries / Frameworks
+- **Expo** (`expo`, `expo-router`, `expo-constants`, `expo-font`, `expo-linking`, `expo-sharing`, `expo-splash-screen`, `expo-status-bar`)
+- **Firebase** (`firebase`) – Auth, Firestore
+- **Turf.js** (`@turf/turf`) – Geospatial-Berechnungen (Bounding-Box-Filter, Polygon-Intersection, Distanzmessung)
+- **react-native-maps** – Kartendarstellung
+- **react-native-map-clustering** – Cluster-Darstellung von Markern auf der Karte
+- **react-native-google-places-autocomplete** – Anbindung der Google Places API
+- **expo-location** – Device API für GPS-Standort
+- **expo-notifications** – Device API für lokale Notifications
+- **@react-native-async-storage/async-storage** – lokale Persistenz (Onboarding-Status, Region-Cache)
+- **date-fns** – Datumsformatierung
+- **lottie-react-native** – Animationen
+- **lucide-react-native** – Icon-Set
+
+**Nur für Tooling/Seed-Script (nicht Teil der eigentlichen App):**
+- **firebase-admin** – Admin-Zugriff auf Firestore fürs Seed-Script
+- **ngeohash** – wandelt Koordinaten in einen Geohash-String um (kompakte Repräsentation eines geografischen Bereichs), damit Sperren in Firestore später effizienter nach Nähe gefiltert werden können
+
 
 ## Installation
 
@@ -70,7 +116,7 @@ Die Kernfunktionen des Dashboards teilen sich wie folgt auf:
 
 ```bash 
 # Repository klonen
-git clone
+git clone https://github.com/ItIsJul1an/pavio.git
 cd mobile
 cd pavio
 
@@ -80,7 +126,7 @@ npm install
 ```
 
 **Umgebungsvariablen:**
-Im Projektordner eine `.env` Datei anlegen:
+Im Projektordner `mobile/pavio` eine `.env` Datei anlegen:
 ```
 EXPO_PUBLIC_FIREBASE_API_KEY=
 EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN=
@@ -93,16 +139,34 @@ EXPO_PUBLIC_GOOGLE_PLACES_API_KEY=
 ```
 
 ### Daten einbauen
-1. Die Rohdaten (GeoJSON, Quelle: EVIS.AT) befinden sich nicht im Repository. Sie werden bei der Abgabe beigelegt und sollten dann in einen Ordner `scripts/` im Rootverzeichnis `pavio` gelegt werden.
+1. Die Rohdaten (GeoJSON, Quelle: EVIS.AT) befinden sich nicht im Repository. Sie werden bei der Abgabe beigelegt und sollten dann in einen Ordner `scripts/` im Rootverzeichnis `mobile/pavio` gelegt werden.
 2. Seed-Script ausführen:
 
-
-
-
-
-
-
-
+```bash
+npx tsx lib/seedScript/seed.ts
+```
 
 
 ## Inbetriebnahme
+```bash
+npx expo start
+```
+
+Danach öffnet sich im Terminal/Browser ein QR-Code:
+- **Am Smartphone:** Expo Go App öffnen und QR-Code scannen (Android: direkt in der Expo Go App, iOS: über die Kamera-App)
+
+Beim ersten Start fragt die App nach der **Standortberechtigung** – diese muss bestätigt werden, sonst lässt sich die App nicht verwenden (die Standortfreigabe wird für die Kartenansicht und Routenfunktionen benötigt).
+
+
+
+
+
+## Daten & Lizenz
+
+Die Verkehrsdaten (geplante Sperren/Ereignisse in OÖ) stammen von **EVIS.AT** (ASFINAG) und stehen unter der **CC-BY 4.0 Lizenz**.
+
+Über die Registrierung bei EVIS.AT steht u.a. der Datentyp **EventsPlanned** zur Verfügung (Formate: DATEX II 2.3, GeoJSON) – er enthält Informationen zu geplanten Ereignissen wie Baustellen, Wartungsarbeiten oder öffentlichen Veranstaltungen (z.B. Marathons, Radrennen). Pavio nutzt davon die GeoJSON-Daten (Geplante Events / Ereignisse) für Oberösterreich.
+
+Die CC-BY 4.0 Lizenz erlaubt die Nutzung, Weiterverarbeitung und Darstellung der Daten, solange die Quelle genannt wird (Attribution) und – laut Punkt 4 der Lizenzbedingungen – Regelungen, die einer behördlichen Anordnung entsprechen, unverändert in ihrer Verkehrswirkung übernommen und dargestellt werden müssen.
+
+Pavio hält sich an diese Vorgabe und übernimmt die Daten unverändert aus dem GeoJSON, ohne deren Inhalt oder Verkehrswirkung zu verändern.
