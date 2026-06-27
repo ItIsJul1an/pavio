@@ -61,7 +61,7 @@ Der komplette Funktionsumfang läuft am Client:
 
 ### Backend (Firebase - BaaS)
 - **Firebase Auth** für Login/Registrierung
-- **Firestore** als Datenbank mit den Collections `closures`, `user_routes` und `user_route_matches`
+- **Firestore** als Datenbank mit den Collections `closures`, `user_routes`, `user_route_matches`, `municipality` und `user_route_matches`
 - Der Client spricht Firestore direkt an (über Security Rules)
 
 ### Datenimport
@@ -69,7 +69,7 @@ Der komplette Funktionsumfang läuft am Client:
 - Ein einmaliges Node-**Seed-Script** lädt diese Daten in Firestore
 
 ### Geospatial-Logik
-- **Turf.js** prüft, ob eine Route von einer Sperre betroffen ist
+- **getClosuresAffectingRoute** prüft, ob eine Route von einer Sperre betroffen ist
 - Performance-Optimierung über Bounding-Box-Vorfilterung (anhand der Route) mit Buffer, danach je nach Sperrentyp entweder exakte Polygon-Intersection oder Abstandsmessung zum Sperrenpunkt
 
 ### Maps & Location
