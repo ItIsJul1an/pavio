@@ -106,7 +106,7 @@ export function isRouteAffectedByClosure(
 
 /**
  * Filtert aus einer Liste von Routen alle heraus, die von der übergebenen
- * Sperre betroffen sind. Praktisch für den onCreate-Trigger bei neuen Closures.
+ * Sperre betroffen sind.
  */
 export function getAffectedRoutes(
     closure: ClosureDoc,
@@ -119,7 +119,6 @@ export function getAffectedRoutes(
 }
 
 
-// Am Ende der Datei ergänzen (Adapter: Closure (App-Typ) -> ClosureDoc für den Geo-Check)
 export function toClosureDoc(closure: Closure): ClosureDoc {
     return {
         latitude: closure.latitude,
