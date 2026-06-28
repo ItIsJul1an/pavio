@@ -162,7 +162,15 @@ Danach öffnet sich im Terminal/Browser ein QR-Code:
 Beim ersten Start fragt die App nach der **Standortberechtigung** – diese muss bestätigt werden, sonst lässt sich die App nicht verwenden (die Standortfreigabe wird für die Kartenansicht und Routenfunktionen benötigt).
 
 
+## Screenshots
 
+### Anmeldung / Registrierung & Onboarding
+
+
+
+
+
+## Erweiterungsmöglichkeiten
 
 
 ## Daten & Lizenz
