@@ -165,10 +165,13 @@ Beim ersten Start fragt die App nach der **Standortberechtigung** – diese muss
 ## Screenshots
 
 ### Anmeldung / Registrierung & Onboarding
-
-<img src="./screenshots/Anmelden.jpeg" width="220">
-<img src="./screenshots/Registrieren.jpeg" width="220">
-
+<div style="display: flex; gap: 10px;">
+  <img src="./screenshots/Anmelden.jpeg" width="220" alt="Anmelden">
+  <img src="./screenshots/Registrieren.jpeg" width="220" alt="Registrieren">
+  <img src="./screenshots/Onboarding_1.jpeg" width="220" alt="Onboarding Pavio erklärt">
+  <img src="./screenshots/Onboarding_2.jpeg" width="220" alt="Onboarding Pavio Standortberechtigung erklärt">
+  <img src= "./screenshots/Onboarding_3.jpeg" width="220" alt="Onboarding Pavio Funktion erkärt">
+</div>
 
 
 ## Erweiterungsmöglichkeiten
