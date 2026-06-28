@@ -5,7 +5,7 @@ import * as ngeohash from 'ngeohash'
 import {ClosureType} from "../../shared/types/closure";
 
 initializeApp({
-    credential: cert('../../scripts/pavio-ccb49-firebase-adminsdk-fbsvc-726ce2c9c2.json'),
+    credential: cert('../../scripts/serviceAccountKey.json'),
 })
 
 const db = getFirestore()

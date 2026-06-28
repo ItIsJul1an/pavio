@@ -43,4 +43,4 @@ yarn-error.*
 
 # data
 scripts/OOE_20260604_155802_EventsPlannedGeoJson_1.0_AT-4_live.json
-scripts/pavio-ccb49-firebase-adminsdk-fbsvc-726ce2c9c2.json
+scripts/serviceAccountKey.json
