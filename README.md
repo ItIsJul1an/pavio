@@ -166,7 +166,8 @@ Beim ersten Start fragt die App nach der **Standortberechtigung** – diese muss
 
 ### Anmeldung / Registrierung & Onboarding
 
-
+![Login](./screenshots/Anmelden.jpeg)
+![Registrieren](./screenshots/Registrieren.jpeg)
 
 
 
