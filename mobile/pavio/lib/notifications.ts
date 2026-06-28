@@ -1,6 +1,6 @@
 import * as Notifications from "expo-notifications";
 import { onSnapshot, doc } from "firebase/firestore";
-import { db } from "../lib/firebase";
+import { db } from "./firebase";
 
 
 Notifications.setNotificationHandler({
