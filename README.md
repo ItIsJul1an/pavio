@@ -163,8 +163,15 @@ Beim ersten Start fragt die App nach der **Standortberechtigung** – diese muss
 
 
 ## Screenshots
+Im Folgenden werden Screenshots bereitgestellt, die einen Einblick in die App geben. Die gesamte App verfügt über ein automatisches Light-/Dark-Theme, das anhand der Systemeinstellung von iOS bzw. Android erkannt wird. In diesem Abschnitt liegt der Fokus überwiegend auf dem Dark-Theme, einzelne Features werden zusätzlich im Light Mode gezeigt. Sämtliche Features stehen jedoch durch die automatische Theme-Umstellung selbstverständlich in beiden Varianten zur Verfügung.
 
 ### Anmeldung / Registrierung & Onboarding
+Die App startet inital mit einem Anmelde-Screen, bei dem man auch auf die Registrieren-Seite gelangen kann.
+
+Nach der Anmeldung ladet man beim ersten Screen der Navigation: `map.tsx`.
+
+Nach der Registrierung ladet man bei den Onboarding Screens, die eine Einleitung darüber geben, was Pavio kann und warum Standortberechtigungen essentiell sind. Bei den Onboarding-Screens wurden Animationen der `LottieFiles` / `lottie-react-native` Library verwendet.
+
 <div style="display: flex; gap: 10px;">
   <img src="./screenshots/Anmelden.jpeg" width="220" alt="Anmelden">
   <img src="./screenshots/Registrieren.jpeg" width="220" alt="Registrieren">
@@ -173,9 +180,49 @@ Beim ersten Start fragt die App nach der **Standortberechtigung** – diese muss
   <img src= "./screenshots/Onboarding_3.jpeg" width="220" alt="Onboarding Pavio Funktion erkärt">
 </div>
 
+### Kartenansicht / `map.tsx`
+
+<div style="display: flex; gap: 10px;">
+  <img src="./screenshots/Map_Overview_Closures_UpperAustria.jpeg" width="220" alt="Karten Überblick Sperren">
+  <img src="./screenshots/Map_ClosureDrawer.jpeg" width="220" alt="Karten Sperre Drawer">
+  <img src="./screenshots/Map_RoadClosure_Example.jpeg" width="220" alt="Karte Straßensperre Beispiel">
+</div>
+
+Einige Beispiele aus der Light-Theme Variante:
+<div style="display: flex; gap: 10px;">
+  <img src="./screenshots/LightTheme_Map_Overview.jpeg" width="220" alt="Karten Überblick Light-Mode">
+  <img src="./screenshots/LightTheme_NotificationClosure.jpeg" width="220" alt="Initialbenachrichtigung bei Sperre auf deiner Route">
+  <img src="./screenshots/LightTheme_Map_RouteInput.jpeg" width="220" alt="Route eingeben im Map-Screen">
+   <img src="./screenshots/LightTheme_Map_RouteInput_befuellt.jpeg" width="220" alt="Route eingeben im Map-Screen mit Eingabe">
+</div>
+
+### Zeitansicht (Zukunft) / `timeline.tsx`
+<div style="display: flex; gap: 10px;">
+  <img src="./screenshots/Timeline_MeineRouten_1.jpeg" width="220" alt="Timeline Meine Routen Übersicht">
+  <img src="./screenshots/Timeline_Zukünftige_2.jpeg" width="220" alt="Timeline Zukünftige Übersicht">
+  <img src="./screenshots/Timeline_Baustellen_3.jpeg" width="220" alt="Timeline Baustellen Übersicht">
+  <img src="./screenshots/Timeline_Laufende_4.jpeg" width="220" alt="Timeline Laufende Sperren Übersicht">
+</div>
+
+### Routensicht / `routes.tsx`
+<div style="display: flex; gap: 10px;">
+  <img src="./screenshots/MeineRouten_leer.jpeg" width="220" alt="Meine Routen unbefüllt">
+  <img src="./screenshots/MeineRouten_befuellt.jpeg" width="220" alt="Meine Routen Beispielroute">
+  <img src="./screenshots/Route_anlegen.jpeg" width="220" alt="Route anlegen Beispiel">
+  <img src="./screenshots/Route_anlegen_befuellt.jpeg" width="220" alt="Route anlegen mit Eingabe">
+  <img src="./screenshots/Route_bearbeiten.jpeg" width="220" alt="Route bearbeiten">
+</div>
+
+### Profil / `profile.tsx`
+<div style="display: flex; gap: 10px;">
+  <img src="./screenshots/ProfilScreen.jpeg" width="220" alt="Profilscreen mit Möglichkeit Ausloggen und Account löschen">
+</div>
+
+### Dashboard (Gemeinde)
+...
 
 ## Erweiterungsmöglichkeiten
-
+...
 
 ## Daten & Lizenz
 
