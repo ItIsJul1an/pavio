@@ -1,165 +1,165 @@
 /**
- * @fileoverview Hook zur Steuerung des Routen-Overlays auf der Karte.
+ * @fileoverview Hook zur Ermittlung und Verwaltung des Standorts des Users / der Userin.
  *
- * Dieser Hook verwaltet die Sichtbarkeit und Animationen des Routen-Eingabe-Panels
- * und des zugehörigen Bottom-Drawers. Er koordiniert die Öffnen/Schließen-Animationen
- * beider Komponenten.
+ * Dieser Hook fragt die Standort-Berechtigung an, lädt bei Bedarf einen zwischengespeicherten
+ * Standort als Sofort-Anzeige und holt anschließend die aktuelle GPS-Position. Zusätzlich
+ * reagiert er auf App-Statuswechsel (z.B. Rückkehr aus den Einstellungen), um die Berechtigung
+ * erneut zu prüfen.
  *
- * @module hooks/useRouteOverlay
+ * @module hooks/useUserLocation
  */
 
-import {useState, useRef, useCallback, RefObject} from 'react'
-import {Animated, Keyboard} from 'react-native'
-import {DrawerRef} from "../components/ui/drawer/drawer";
-import {ANIMATION_CONFIG, ROUTE_PANEL_HIDDEN_OFFSET} from "../shared/constants/mapConstants";
+import * as Location from 'expo-location';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {useEffect, useRef, useState} from 'react';
+import {AppState} from 'react-native';
+
+/** Storage-Key für die zuletzt bekannte Position in AsyncStorage */
+const LAST_LOCATION_KEY = 'pavio_last_known_location';
+
+/** Fallback-Region, falls keine Berechtigung und kein gecachter Standort vorhanden ist */
+const DEFAULT_REGION = {
+    latitude: 48.366,
+    longitude: 14.515, // Hagenberg / Oberösterreich
+    latitudeDelta: 1,
+    longitudeDelta: 1,
+};
 
 /**
- * Rückgabewerte des useRouteOverlay Hooks.
+ * Rückgabewerte des useUserLocation Hooks.
  */
-interface UseRouteOverlayReturn {
-    /** Ob das Overlay aktuell sichtbar ist */
-    isVisible: boolean
-    /** Ob der Drawer aktuell sichtbar ist */
-    drawerVisible: boolean
-    /** Animierter Y-Translations-Wert für das Panel */
-    panelTranslateY: Animated.Value
-    /** Ref zum Drawer für imperative Steuerung */
-    drawerRef: RefObject<DrawerRef | null>
-    /** Öffnet das Overlay mit Animation */
-    openOverlay: () => void
-    /** Schließt das Overlay mit Animation */
-    closeOverlay: () => void
-    /** Callback wenn der Drawer geschlossen wird */
-    handleDrawerClose: () => void
+interface UseUserLocationReturn {
+    /** Aktuelle Kartenregion (Standort oder Fallback) */
+    region: typeof DEFAULT_REGION
+    /** Ob die Standort-Berechtigung verweigert wurde */
+    permissionDenied: boolean
+    /** Ob der Standort aktuell geladen wird */
+    loading: boolean
+    /** Fragt die Berechtigung erneut an (z.B. Button im Permission-Modal) */
+    retryPermission: () => Promise<Location.PermissionStatus>
 }
 
 /**
- * Verwaltet das Routen-Overlay (Panel + Drawer) auf dem Kartenscreen.
+ * Ermittelt und verwaltet den aktuellen Standort des Users / der Userin für die Kartenansicht.
  *
- * Dieser Hook koordiniert zwei zusammengehörige UI-Elemente:
- * 1. **Route Input Panel**: Das obere Panel mit Start/Ziel-Eingabe
- * 2. **Bottom Drawer**: Der untere Drawer mit Vorschlägen und Routendetails
+ * Der Hook arbeitet in folgenden Schritten:
+ * 1. **Cache laden**: Zuerst wird ein zwischengespeicherter Standort aus AsyncStorage geladen,
+ *    damit die Karte sofort etwas anzeigt, während die echte Position geholt wird.
+ * 2. **Berechtigung prüfen**: Über `requestForegroundPermissionsAsync` wird die Standort-
+ *    Berechtigung angefragt. War sie bereits erteilt/verweigert, erscheint kein erneuter Dialog.
+ * 3. **Position holen**: Bei erteilter Berechtigung wird die aktuelle GPS-Position abgerufen
+ *    und sowohl im State als auch in AsyncStorage für den nächsten App-Start gespeichert.
  *
- * Die Animation verwendet React Native Animated mit Spring-Physik
- * für natürliche Bewegungen. Das Panel gleitet von oben herein,
- * während der Drawer von unten erscheint.
+ * Zusätzlich reagiert der Hook auf `AppState`-Wechsel: Kehrt die App aus dem Hintergrund
+ * zurück (z.B. nach Aktivieren der Berechtigung in den System-Einstellungen), wird die
+ * Berechtigung automatisch erneut geprüft.
  *
  * @returns Hook-State und -Funktionen
  *
  * @example
  * ```tsx
- * const {
- *   isVisible,
- *   drawerVisible,
- *   panelTranslateY,
- *   drawerRef,
- *   openOverlay,
- *   closeOverlay,
- *   handleDrawerClose,
- * } = useRouteOverlay()
+ * const { region, permissionDenied, loading, retryPermission } = useUserLocation()
  *
- * // In JSX
- * <Pressable onPress={openOverlay}>
- *   <Text>Route planen</Text>
- * </Pressable>
+ * if (permissionDenied) {
+ *   return (
+ *     <Modal visible>
+ *       <Button title="Erneut versuchen" onPress={retryPermission} />
+ *     </Modal>
+ *   )
+ * }
  *
- * {isVisible && (
- *   <Animated.View style={{ transform: [{ translateY: panelTranslateY }] }}>
- *     <RouteInputPanel onClose={closeOverlay} />
- *   </Animated.View>
- * )}
- *
- * <Drawer
- *   ref={drawerRef}
- *   visible={drawerVisible}
- *   onClose={handleDrawerClose}
- * >
- *   <RouteDetails />
- * </Drawer>
+ * <MapView region={region} />
  * ```
  */
-const useRouteOverlay = (): UseRouteOverlayReturn => {
+export function useUserLocation(): UseUserLocationReturn {
 
-    /** Sichtbarkeits-State für das gesamte Overlay */
-    const [isVisible, setIsVisible] = useState(false)
+    /** Aktuell angezeigte Kartenregion */
+    const [region, setRegion] = useState(DEFAULT_REGION);
 
-    /** Sichtbarkeits-State speziell für den Drawer */
-    const [drawerVisible, setDrawerVisible] = useState(false)
+    /** Ob die Standort-Berechtigung verweigert wurde */
+    const [permissionDenied, setPermissionDenied] = useState(false);
 
-    /** Ref zum Drawer für imperative Steuerung (close, snapTo, etc.) */
-    const drawerRef = useRef<DrawerRef>(null)
+    /** Ob der Standort aktuell geladen wird */
+    const [loading, setLoading] = useState(true);
 
-    /**
-     * Animierter Y-Wert für das Panel.
-     * Startwert: Außerhalb des Bildschirms (negativ)
-     */
-    const panelTranslateY = useRef(
-        new Animated.Value(-ROUTE_PANEL_HIDDEN_OFFSET)
-    ).current
+    /** Ref auf den letzten bekannten AppState, um Foreground-Wechsel zu erkennen */
+    const appState = useRef(AppState.currentState);
 
     /**
-     * Öffnet das Overlay mit Animation.
+     * Lädt den Standort: zuerst Cache, dann Berechtigung prüfen, dann frische Position holen.
      *
      * Workflow:
-     * 1. Setzt beide Sichtbarkeits-States auf true
-     * 2. Setzt Panel-Position auf versteckt (für Animation)
-     * 3. Animiert Panel in den sichtbaren Bereich
+     * 1. Gecachten Standort laden (Sofort-Anzeige)
+     * 2. Berechtigung anfragen (zeigt nur Dialog, falls noch nicht entschieden)
+     * 3. Bei Ablehnung: `permissionDenied` setzen und abbrechen
+     * 4. Bei Zustimmung: aktuelle Position holen und cachen
      */
-    const openOverlay = useCallback(() => {
-        setIsVisible(true)
-        setDrawerVisible(true)
-        panelTranslateY.setValue(-ROUTE_PANEL_HIDDEN_OFFSET)
+    const checkAndLoad = async () => {
+        setLoading(true);
 
-        // RequestAnimationFrame für sauberen Animationsstart
-        requestAnimationFrame(() => {
-            Animated.spring(panelTranslateY, {
-                toValue: 0,
-                useNativeDriver: true,
-                ...ANIMATION_CONFIG,
-            }).start()
-        })
-    }, [panelTranslateY])
+        // 1. Load cached location first so the map isn't empty while we wait
+        const cached = await AsyncStorage.getItem(LAST_LOCATION_KEY);
+        if (cached) setRegion(JSON.parse(cached));
+
+        // 2. Actively request permission. If already granted/denied before,
+        //    this won't show a popup again - it just returns the existing status.
+        const {status} = await Location.requestForegroundPermissionsAsync();
+
+        if (status !== 'granted') {
+            setPermissionDenied(true);
+            setLoading(false);
+            return;
+        }
+
+        setPermissionDenied(false);
+
+        // 3. Get a fresh location and cache it
+        const pos = await Location.getCurrentPositionAsync({});
+        const newRegion = {
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+            latitudeDelta: 0.05,
+            longitudeDelta: 0.05,
+        };
+        setRegion(newRegion);
+        await AsyncStorage.setItem(LAST_LOCATION_KEY, JSON.stringify(newRegion));
+        setLoading(false);
+    };
 
     /**
-     * Schließt das Overlay mit Animation.
-     *
-     * Workflow:
-     * 1. Schließt die Tastatur
-     * 2. Animiert Panel aus dem sichtbaren Bereich
-     * 3. Setzt isVisible auf false nach Animation
-     * 4. Schließt den Drawer imperativ
+     * Beobachtet AppState-Wechsel und prüft die Berechtigung erneut,
+     * sobald die App aus dem Hintergrund in den Vordergrund zurückkehrt.
      */
-    const closeOverlay = useCallback(() => {
-        Keyboard.dismiss()
+    useEffect(() => {
+        const subscription = AppState.addEventListener('change', (nextAppState) => {
+            if (appState.current.match(/inactive|background/) && nextAppState === 'active') {
+                checkAndLoad();
+            }
+            appState.current = nextAppState;
+        });
 
-        Animated.spring(panelTranslateY, {
-            toValue: -ROUTE_PANEL_HIDDEN_OFFSET,
-            useNativeDriver: true,
-            ...ANIMATION_CONFIG,
-        }).start(() => {
-            setIsVisible(false)
-        })
-
-        drawerRef.current?.close()
-    }, [panelTranslateY])
+        return () => subscription.remove();
+    }, []);
 
     /**
-     * Callback für Drawer-Schließen.
-     * Wird aufgerufen wenn der Drawer durch Geste geschlossen wird.
+     * Initialer Ladevorgang beim Mounten des Hooks.
      */
-    const handleDrawerClose = useCallback(() => {
-        setDrawerVisible(false)
-    }, [])
+    useEffect(() => {
+        checkAndLoad();
+    }, []);
 
-    return {
-        isVisible,
-        drawerVisible,
-        panelTranslateY,
-        drawerRef,
-        openOverlay,
-        closeOverlay,
-        handleDrawerClose,
-    }
+    /**
+     * Wird vom Permission-Modal aufgerufen, wenn der User / die Userin
+     * "Erneut versuchen" tippt. Fragt die Berechtigung erneut an und
+     * lädt bei Erfolg den Standort.
+     */
+    const retryPermission = async () => {
+        const {status} = await Location.requestForegroundPermissionsAsync();
+        if (status === 'granted') {
+            await checkAndLoad();
+        }
+        return status;
+    };
+
+    return {region, permissionDenied, loading, retryPermission};
 }
-
-export default useRouteOverlay

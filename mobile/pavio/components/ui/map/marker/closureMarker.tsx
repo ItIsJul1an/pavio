@@ -76,7 +76,7 @@ const ClusterMarker: React.FC<ClusterMarkerProps> = ({coordinate, pointCount, on
     return (
         <Marker coordinate={coordinate}
                 onPress={onPress}
-                anchor={{x: 0.5, y: 0.5}}>  {/* Anker in der Mitte */}
+                anchor={{x: 0.5, y: 0.5}}>
             <View style={[styles.cluster, {width: size, height: size, borderRadius: size / 2}]}>
                 <Text style={styles.clusterText}>{pointCount}</Text>
             </View>

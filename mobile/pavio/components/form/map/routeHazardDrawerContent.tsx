@@ -40,6 +40,8 @@ import {
 } from '../../../shared/utils/routeHazardShare'
 import {formatDistanceToNow, isFuture} from 'date-fns'
 import {de} from 'date-fns/locale'
+import {useTheme, useThemedStyles} from "../../../shared/theme/themeProvider";
+import type {Theme} from "../../../shared/theme/types";
 
 /**
  * Props für die RouteHazardDrawerContent-Komponente.
@@ -194,6 +196,9 @@ const RouteHazardDrawerContent = ({
 
     /** Ob Auswirkungen auf Verkehrsmodi dokumentiert sind */
     const hasImpacts = (closure.impacts?.length ?? 0) > 0
+
+    const theme = useTheme()
+    const styles = useThemedStyles(createStyles)
 
     /**
      * Navigiert zur vorherigen Sperre in der Liste.
@@ -463,7 +468,8 @@ const RouteHazardDrawerContent = ({
  * - Inhaltsbereich (Beschreibung, Fotos, etc.)
  * - Aktions-Buttons
  */
-const styles = StyleSheet.create({
+const createStyles = (theme: Theme) =>
+    StyleSheet.create({
     // ==================== Container & Layout ====================
 
     /** Scroll-Container für den gesamten Inhalt */
@@ -582,7 +588,7 @@ const styles = StyleSheet.create({
     title: {
         fontSize: 24,
         fontWeight: '900',
-        color: '#111111',
+        color: theme.colors.text,
         lineHeight: 30,
     },
 
@@ -597,12 +603,12 @@ const styles = StyleSheet.create({
         flexWrap: 'wrap',
     },
 
-    /** Standard Meta-Chip (grauer Hintergrund) */
+    /** Standard Meta-Chip */
     metaChip: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
-        backgroundColor: '#f9fafb',
+        backgroundColor: theme.colors.surface,
         paddingHorizontal: 10,
         paddingVertical: 7,
         borderRadius: 10,
@@ -611,13 +617,13 @@ const styles = StyleSheet.create({
     /** Text in Meta-Chips */
     metaChipText: {
         fontSize: 12,
-        color: '#374151',
+        color: theme.colors.textSecondary,
         fontWeight: '600',
     },
 
     /** Verbleibende-Zeit-Chip (rot/rosa Hintergrund) */
     remainingChip: {
-        backgroundColor: '#fff1f2',
+        backgroundColor: theme.colors.surface,
         paddingHorizontal: 10,
         paddingVertical: 7,
         borderRadius: 10,
@@ -626,7 +632,7 @@ const styles = StyleSheet.create({
     /** Text im Verbleibende-Zeit-Chip */
     remainingChipText: {
         fontSize: 12,
-        color: '#be123c',
+        color: theme.colors.error,
         fontWeight: '800',
     },
 
@@ -636,7 +642,7 @@ const styles = StyleSheet.create({
     description: {
         fontSize: 14,
         lineHeight: 22,
-        color: '#4b5563',
+        color: theme.colors.textSecondary,
         marginTop: 18,
     },
 
@@ -644,7 +650,7 @@ const styles = StyleSheet.create({
     noDescription: {
         fontSize: 14,
         lineHeight: 22,
-        color: '#9ca3af',
+        color: theme.colors.text,
         fontStyle: 'italic',
         marginTop: 18,
     },
@@ -652,7 +658,7 @@ const styles = StyleSheet.create({
     /** Quellenangabe */
     source: {
         fontSize: 12,
-        color: '#9ca3af',
+        color: theme.colors.textSecondary,
         marginTop: 8,
     },
 
@@ -667,7 +673,7 @@ const styles = StyleSheet.create({
     sectionLabel: {
         fontSize: 11,
         fontWeight: '800',
-        color: '#9ca3af',
+        color: theme.colors.text,
         letterSpacing: 1,
         marginBottom: 12,
     },
@@ -682,7 +688,7 @@ const styles = StyleSheet.create({
         width: PHOTO_WIDTH * 0.7,
         height: 140,
         borderRadius: 12,
-        backgroundColor: '#f3f4f6',
+        backgroundColor: theme.colors.surface,
     },
 
     // ==================== Impacts-Sektion (falls vorhanden) ====================
@@ -711,20 +717,20 @@ const styles = StyleSheet.create({
 
     /** Impact-Karte: Gesperrt (rot) */
     impactBlocked: {
-        backgroundColor: '#fef2f2',
-        borderColor: '#fee2e2',
+        backgroundColor: theme.colors.error,
+        borderColor: theme.colors.border,
     },
 
     /** Impact-Karte: Eingeschränkt (orange) */
     impactLimited: {
-        backgroundColor: '#fff7ed',
-        borderColor: '#ffedd5',
+        backgroundColor: theme.colors.warning,
+        borderColor: theme.colors.border,
     },
 
     /** Impact-Karte: Frei (weiß) */
     impactFree: {
-        backgroundColor: '#ffffff',
-        borderColor: '#e5e7eb',
+        backgroundColor: theme.colors.warning,
+        borderColor: theme.colors.border,
     },
 
     /** Label in Impact-Karten */
