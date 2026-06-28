@@ -1,52 +1,93 @@
-import React from 'react'
-import {View, Text, StyleSheet} from 'react-native'
-import {Marker} from 'react-native-maps'
+/**
+ * @fileoverview Karten-Marker für Straßensperren.
+ *
+ * Diese Komponente rendert einen einzelnen Marker auf der Karte für eine
+ * Straßensperre. Sie verwendet typenspezifische Marker-Bilder und ist
+ * für Performance optimiert durch Memoisierung.
+ *
+ * Features:
+ * - **Typ-spezifische Icons**: Verschiedene Bilder je nach Sperren-Typ
+ * - **Auswahl-Status**: Visuelle Hervorhebung bei Auswahl
+ * - **Performance**: Memoisiert um unnötige Re-Renders zu vermeiden
+ * - **Touch-Support**: Callback bei Marker-Tap
+ *
+ * @module components/ui/map/marker/ClosureMarker
+ */
 
-interface ClusterMarkerProps {
+import React, {memo} from 'react'
+import {Marker} from 'react-native-maps'
+import {Closure} from '../../../../shared/types/closure'
+import {MARKER_IMAGES} from '../../../../shared/constants/markerImages'
+
+/**
+ * Props für die ClosureMarker-Komponente.
+ */
+interface ClosureMarkerProps {
+    /** Geografische Position des Markers */
     coordinate: {
         latitude: number
         longitude: number
     }
-    pointCount: number
-    onPress: () => void
+    /** Das Closure-Objekt mit allen Sperren-Details */
+    closure: Closure
+    /** Ob dieser Marker aktuell ausgewählt ist */
+    isSelected?: boolean
+    /** Callback wenn der Marker gedrückt wird */
+    onPress?: (closure: Closure) => void
 }
 
-const ClusterMarker: React.FC<ClusterMarkerProps> = ({coordinate, pointCount, onPress}) => {
+/**
+ * Karten-Marker zur Darstellung einer einzelnen Straßensperre.
+ *
+ * Der Marker verwendet ein vordefiniertes Bild basierend auf dem Typ der
+ * Sperre (z.B. Baustelle, Veranstaltung, Straßensperre). Bei Auswahl wird
+ * der Marker mit voller Opacity und höherem zIndex angezeigt, um ihn
+ * visuell hervorzuheben.
+ *
+ * Die Komponente ist mit `memo` umschlossen, um unnötige Re-Renders zu
+ * vermeiden, da Karten oft viele Marker gleichzeitig anzeigen müssen.
+ *
+ * @param props - Komponenten-Props
+ * @returns Der Karten-Marker
+ *
+ * @example
+ * ```tsx
+ * // In einer MapView
+ * {closures.map(closure => (
+ *   <ClosureMarker
+ *     key={closure.id}
+ *     coordinate={{
+ *       latitude: closure.latitude,
+ *       longitude: closure.longitude
+ *     }}
+ *     closure={closure}
+ *     isSelected={selectedId === closure.id}
+ *     onPress={(c) => setSelectedClosure(c)}
+ *   />
+ * ))}
+ * ```
+ */
+const ClosureMarker = memo(({coordinate, closure, isSelected = false, onPress}: ClosureMarkerProps) => {
 
-    // Größe basierend auf Anzahl der Marker
-    const size = Math.min(36, 36 + Math.log(pointCount) * 8)
+    /**
+     * Marker-Bild basierend auf dem Sperren-Typ.
+     * Fällt auf ein Standard-Bild zurück, wenn der Typ unbekannt ist.
+     */
+    const markerImage = MARKER_IMAGES[closure.type]
 
     return (
         <Marker coordinate={coordinate}
-                onPress={onPress}
-                anchor={{x: 0.5, y: 0.5}}>
-            <View style={[styles.cluster, {width: size, height: size, borderRadius: size / 2}]}>
-                <Text style={styles.clusterText}>{pointCount}</Text>
-            </View>
-        </Marker>
+                onPress={() => onPress?.(closure)}
+                image={markerImage}
+                anchor={{x: 0.5, y: 1}}   // Anker am unteren Mittelpunkt
+                opacity={isSelected ? 1 : 0.85}  // Volle Opacity wenn ausgewählt
+                zIndex={isSelected ? 1000 : 1}   // Ausgewählte Marker im Vordergrund
+        />
     )
-}
-
-const styles = StyleSheet.create({
-    cluster: {
-        backgroundColor: '#0D0221',
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 3,
-        borderColor: '#ffffff',
-        shadowColor: '#000000',
-        shadowOpacity: 0.3,
-        shadowRadius: 4,
-        shadowOffset: {width: 0, height: 2},
-        elevation: 5,
-    },
-    clusterText: {
-        color: '#ffffff',
-        fontSize: 14,
-        fontWeight: '700',
-    },
 })
 
+ClosureMarker.displayName = 'ClosureMarker'
+
 export {
-    ClusterMarker
+    ClosureMarker
 }

@@ -46,8 +46,8 @@ import {DestinationsDrawerContent} from '../../components/form/map/destinationsD
 import {RouteHazardDrawerContent} from "../../components/form/map/routeHazardDrawerContent"
 import {RouteSummaryDrawerContent} from "../../components/form/map/routeSummaryDrawerContent"
 import {AnimatedDrawerContentSwitcher} from "../../components/form/map/animatedDrawerContentSwitcher"
-import {ClosureMarker} from "../../components/ui/map/marker/closureMarker"
-import {ClusterMarker} from "../../components/ui/map/marker/clusterMarker"
+import {ClusterMarker} from "../../components/ui/map/marker/closureMarker"
+import {ClosureMarker} from "../../components/ui/map/marker/clusterMarker"
 import LocationPermissionModal from '../../components/ui/modal/LocationPermissionModal'
 import NotificationModal from "../../components/ui/banner/notificationBanner"
 import {AppText} from "../../components/form/appText"

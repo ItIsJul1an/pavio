@@ -1,3 +1,21 @@
+/**
+ * @fileoverview Wiederverwendbare Bottom-Sheet Drawer-Komponente.
+ *
+ * Eine performante, gestengesteuerte Drawer-Komponente mit Snap-Points,
+ * die von unten nach oben gleitet. Unterstützt sowohl Header-Dragging
+ * als auch Content-Scrolling mit intelligenter Gestenerkennung.
+ *
+ * Features:
+ * - **Snap-Points**: Definierbare Positionen (in Pixel oder Prozent)
+ * - **Gesten**: Smooth Dragging mit Velocity-basiertem Snap
+ * - **Scrolling**: Integrierte ScrollView mit automatischer Gestenerkennung
+ * - **Animation**: Spring-Animationen mit konfigurierbarem Verhalten
+ * - **Backdrop**: Optionales halbtransparentes Overlay
+ * - **Imperative API**: Ref-basierte Steuerung (snapTo, close, expand, etc.)
+ *
+ * @module components/ui/drawer/Drawer
+ */
+
 import React, {
     forwardRef,
     useCallback,
@@ -23,60 +41,99 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {useTheme, useThemedStyles} from "../../../shared/theme/themeProvider";
 import {Theme} from "../../../shared/theme/types";
 
+/** Bildschirmhöhe für Berechnungen */
 const {height: SCREEN_HEIGHT} = Dimensions.get('window')
 
+/**
+ * Typ für Snap-Point-Definitionen.
+ * Kann entweder eine absolute Pixelzahl oder ein Prozentstring sein.
+ *
+ * @example
+ * // Absolute Pixel
+ * const snapPoint: SnapPoint = 300
+ *
+ * // Prozent der Bildschirmhöhe
+ * const snapPoint: SnapPoint = '60%'
+ */
 export type SnapPoint = number | `${number}%`
 
+/**
+ * Props für die Drawer-Komponente.
+ */
 export interface DrawerProps {
-    /** Snap points for drawer positions (from bottom). Can be numbers (px) or percentage strings */
+    /** Snap-Points für Drawer-Positionen (von unten gemessen). Kann Pixel oder Prozentstrings sein */
     snapPoints: SnapPoint[]
-    /** Initial snap point index (default: 0 = smallest/collapsed) */
+    /** Initialer Snap-Point-Index (Standard: 0 = kleinste/eingeklappte Position) */
     initialSnapIndex?: number
-    /** Called when drawer is fully closed */
+    /** Callback wenn der Drawer vollständig geschlossen wird */
     onClose?: () => void
-    /** Called when snap point changes */
+    /** Callback wenn sich der Snap-Point ändert */
     onSnapChange?: (index: number) => void
-    /** Header content (always draggable) */
+    /** Header-Inhalt (immer per Drag verschiebbar) */
     headerContent?: React.ReactNode
-    /** Main scrollable content */
+    /** Hauptinhalt (scrollbar) */
     children?: React.ReactNode
-    /** Whether the drawer is visible */
+    /** Ob der Drawer sichtbar ist */
     visible?: boolean
-    /** Custom styles for the drawer container */
+    /** Custom Styles für den Drawer-Container */
     style?: StyleProp<ViewStyle>
-    /** Custom styles for the header area */
+    /** Custom Styles für den Header-Bereich */
     headerStyle?: StyleProp<ViewStyle>
-    /** Custom styles for the content area */
+    /** Custom Styles für den Content-Bereich */
     contentStyle?: StyleProp<ViewStyle>
-    /** Enable backdrop overlay */
+    /** Backdrop-Overlay aktivieren */
     showBackdrop?: boolean
-    /** Backdrop opacity at fully expanded state */
+    /** Backdrop-Opacity im voll expandierten Zustand */
     backdropOpacity?: number
-    /** Animation spring tension */
+    /** Spring-Animation Tension */
     tension?: number
-    /** Animation spring friction */
+    /** Spring-Animation Friction */
     friction?: number
-    /** Velocity threshold to trigger snap */
+    /** Velocity-Schwellwert zum Auslösen eines Snaps */
     velocityThreshold?: number
-    /** Distance threshold to trigger snap (as ratio of snap distance) */
+    /** Distanz-Schwellwert zum Auslösen eines Snaps (als Verhältnis zur Snap-Distanz) */
     snapThreshold?: number
-    /** Whether closing by swiping down is enabled */
+    /** Ob Schließen durch Nach-Unten-Wischen aktiviert ist */
     enableClose?: boolean
 }
 
+/**
+ * Imperative API-Methoden für den Drawer.
+ * Zugreifbar über eine Ref.
+ *
+ * @example
+ * ```tsx
+ * const drawerRef = useRef<DrawerRef>(null)
+ *
+ * // Drawer zu einem bestimmten Snap-Point bewegen
+ * drawerRef.current?.snapTo(1)
+ *
+ * // Drawer schließen
+ * drawerRef.current?.close()
+ * ```
+ */
 export interface DrawerRef {
-    /** Snap to a specific index */
+    /** Zu einem bestimmten Snap-Point-Index springen */
     snapTo: (index: number) => void
-    /** Close the drawer */
+    /** Drawer schließen */
     close: () => void
-    /** Expand to highest snap point */
+    /** Zum höchsten Snap-Point expandieren */
     expand: () => void
-    /** Collapse to lowest snap point */
+    /** Zum niedrigsten Snap-Point kollabieren */
     collapse: () => void
-    /** Get current snap index */
+    /** Aktuellen Snap-Index abfragen */
     getCurrentSnapIndex: () => number
 }
 
+/**
+ * Konvertiert einen Snap-Point in absolute Pixel.
+ *
+ * @param point - Snap-Point (Pixel oder Prozentstring)
+ * @param screenHeight - Bildschirmhöhe für Prozentberechnung
+ * @returns Absolute Pixelzahl
+ *
+ * @internal
+ */
 const parseSnapPoint = (point: SnapPoint, screenHeight: number): number => {
     if (typeof point === 'number') return point
 
@@ -85,6 +142,54 @@ const parseSnapPoint = (point: SnapPoint, screenHeight: number): number => {
     return screenHeight * percentage
 }
 
+/**
+ * Gestengesteuerter Bottom-Sheet Drawer mit Snap-Points.
+ *
+ * Diese Komponente implementiert einen von unten nach oben gleitenden Drawer
+ * mit folgenden Hauptfeatures:
+ *
+ * **Snap-Points:**
+ * Definierbare Positionen, an denen der Drawer einrastet. Können als absolute
+ * Pixelwerte oder Prozentwerte der Bildschirmhöhe angegeben werden.
+ *
+ * **Gestensteuerung:**
+ * - Header-Bereich: Immer per Drag verschiebbar
+ * - Content-Bereich: Intelligente Erkennung ob gescrollt oder gedragged wird
+ * - Velocity-basiertes Snapping für natürliches Gefühl
+ *
+ * **Scrolling:**
+ * Der Content-Bereich enthält eine ScrollView, die automatisch erkennt,
+ * wann der Drawer bewegt werden soll statt zu scrollen:
+ * - Am oberen Scroll-Ende: Nach-Unten-Wischen bewegt den Drawer
+ * - Nicht voll expandiert: Nach-Oben-Wischen expandiert den Drawer
+ *
+ * **Animation:**
+ * Spring-Animationen mit konfigurierbarer Tension und Friction für
+ * natürliches, physikbasiertes Verhalten.
+ *
+ * @param props - Komponenten-Props
+ * @param ref - Ref für imperative Steuerung
+ * @returns Die Drawer-Komponente oder null wenn nicht sichtbar
+ *
+ * @example
+ * ```tsx
+ * const drawerRef = useRef<DrawerRef>(null)
+ *
+ * <Drawer
+ *   ref={drawerRef}
+ *   snapPoints={['25%', '50%', '90%']}
+ *   initialSnapIndex={0}
+ *   visible={showDrawer}
+ *   onClose={() => setShowDrawer(false)}
+ *   onSnapChange={(index) => console.log('Snapped to:', index)}
+ *   headerContent={<Text>Header</Text>}
+ * >
+ *   <View>
+ *     <Text>Scrollbarer Inhalt</Text>
+ *   </View>
+ * </Drawer>
+ * ```
+ */
 export const Drawer = forwardRef<DrawerRef, DrawerProps>(
     (
         {
@@ -109,16 +214,22 @@ export const Drawer = forwardRef<DrawerRef, DrawerProps>(
         ref
     ) => {
 
+        /** Safe Area Insets für Bottom-Padding */
         const insets = useSafeAreaInsets()
 
+        /** Ref zur ScrollView für programmatischen Zugriff */
         const scrollViewRef = useRef<ScrollView>(null)
+
+        /** Flag: Läuft gerade eine Animation? */
         const isAnimatingRef = useRef<boolean>(false)
+
+        /** Flag: Wird gerade geschlossen? */
         const isClosingRef = useRef<boolean>(false)
 
-        /* Convert snap points to pixel values (Y position from top of screen).
-        * Snap points -> pixel (Y from top). VALUE-keyed memo, damit ein neues
-        * Array mit gleichen Werten (z.B. inline ['60%','95%']) NICHT jedes Render
-        * die Identitaet aendert und Effekte triggert. */
+        /**
+         * Konvertiert Snap-Points zu Pixel-Y-Positionen (von oben).
+         * VALUE-keyed Memo verhindert unnötige Re-Renders bei gleichen Werten.
+         */
         const snapKey = snapPoints.join('|')
         const snapPointsInPixels = useMemo(() => {
             const heights = snapPoints.map((point) => parseSnapPoint(point, SCREEN_HEIGHT))
@@ -127,16 +238,26 @@ export const Drawer = forwardRef<DrawerRef, DrawerProps>(
             return heights.map((height) => SCREEN_HEIGHT - height)
         }, [snapKey])
 
+        /** Y-Position wenn versteckt (außerhalb des Bildschirms) */
         const hiddenY = SCREEN_HEIGHT + 100
 
-        // Use ref for currentSnapIndex to avoid stale closures in PanResponder
+        // ==================== State ====================
+
+        /** Ref für aktuellen Snap-Index (für PanResponder ohne stale closures) */
         const currentSnapIndexRef = useRef(initialSnapIndex)
+
+        /** State für aktuellen Snap-Index (für Re-Renders) */
         const [currentSnapIndex, setCurrentSnapIndex] = useState(initialSnapIndex)
+
+        /** Ob ScrollView scrollen darf */
         const [scrollEnabled, setScrollEnabled] = useState(true)
+
+        /** Sichtbarkeits-State (für Render-Entscheidung) */
         const [isVisible, setIsVisible] = useState(visible)
 
-        // Refs, um in Effekten/Callbacks immer den aktuellen Wert zu lesen,
-        // ohne sie in Dependency-Arrays aufnehmen zu müssen.
+        // ==================== Refs für aktuelle Werte ====================
+
+        /** Ref für isVisible (für Callbacks ohne Dependency) */
         const isVisibleRef = useRef(isVisible)
 
         useEffect(() => {
@@ -147,18 +268,33 @@ export const Drawer = forwardRef<DrawerRef, DrawerProps>(
             currentSnapIndexRef.current = currentSnapIndex
         }, [currentSnapIndex])
 
-        // Animation values - initialize based on visibility
+        // ==================== Animation Values ====================
+
+        /** Animierter Y-Wert für die Drawer-Position */
         const translateY = useRef(new Animated.Value(hiddenY)).current
+
+        /** Aktueller Y-Wert (nicht-animiert, für Berechnungen) */
         const currentY = useRef(hiddenY)
+
+        /** Letzter Y-Wert beim Start einer Geste */
         const lastGestureY = useRef(0)
 
-        // Scroll state
+        // ==================== Scroll State ====================
+
+        /** Aktueller Scroll-Offset der ScrollView */
         const scrollOffset = useRef(0)
+
+        /** Ob ScrollView am oberen Ende ist */
         const isScrolledToTop = useRef(true)
+
+        /** Ob ScrollView am unteren Ende ist */
         const isScrolledToBottom = useRef(false)
+
+        /** Ob gerade der Header gedragged wird */
         const isDraggingHeader = useRef(false)
 
-        // Aktuelle Werte fuer stabile Callbacks/Effekte
+        // ==================== Props Refs (für stabile Callbacks) ====================
+
         const propsRef = useRef({snapPointsInPixels, initialSnapIndex, tension, friction, hiddenY})
         useEffect(() => {
             propsRef.current = {snapPointsInPixels, initialSnapIndex, tension, friction, hiddenY}
@@ -168,12 +304,15 @@ export const Drawer = forwardRef<DrawerRef, DrawerProps>(
         useEffect(() => {
             onCloseRef.current = onClose
         }, [onClose])
+
         const onSnapChangeRef = useRef(onSnapChange)
         useEffect(() => {
             onSnapChangeRef.current = onSnapChange
         }, [onSnapChange])
 
-        // currentY mit translateY synchronisieren
+        // ==================== translateY Synchronisation ====================
+
+        /** Synchronisiert currentY mit dem animierten translateY */
         useEffect(() => {
             const id = translateY.addListener(({value}) => {
                 currentY.current = value
@@ -181,7 +320,12 @@ export const Drawer = forwardRef<DrawerRef, DrawerProps>(
             return () => translateY.removeListener(id)
         }, [translateY])
 
-        // --- Oeffnen: IMMER frisch resetten und hereinsliden ------------------
+        // ==================== Öffnen/Schließen Funktionen ====================
+
+        /**
+         * Öffnet den Drawer mit Animation.
+         * Setzt alle Werte zurück und animiert zum initialen Snap-Point.
+         */
         const open = useCallback(() => {
             const {
                 snapPointsInPixels: sp,
@@ -209,7 +353,10 @@ export const Drawer = forwardRef<DrawerRef, DrawerProps>(
             })
         }, [translateY])
 
-        // --- Schliessen: idempotent, ruft onClose genau EINMAL ----------------
+        /**
+         * Schließt den Drawer mit Animation.
+         * Idempotent - ruft onClose genau EINMAL.
+         */
         const animateToHidden = useCallback(() => {
             if (isClosingRef.current) return
             if (!isVisibleRef.current) return
@@ -233,6 +380,11 @@ export const Drawer = forwardRef<DrawerRef, DrawerProps>(
             })
         }, [translateY])
 
+        /**
+         * Animiert zu einem bestimmten Snap-Point.
+         *
+         * @param index - Ziel-Snap-Point-Index
+         */
         const animateToSnapPoint = useCallback(
             (index: number) => {
                 if (index < 0 || index >= snapPointsInPixels.length) return
@@ -251,7 +403,12 @@ export const Drawer = forwardRef<DrawerRef, DrawerProps>(
                 })
             }, [snapPointsInPixels, translateY, tension, friction])
 
-        // --- Sichtbarkeit: einzige Quelle der Auf-/Zu-Animation ---------------
+        // ==================== Sichtbarkeits-Effekt ====================
+
+        /**
+         * Reagiert auf Änderungen der `visible` Prop.
+         * Einzige Quelle für Auf-/Zu-Animationen.
+         */
         const prevVisibleRef = useRef<boolean | undefined>(undefined)
         useEffect(() => {
             const prev = prevVisibleRef.current
@@ -274,9 +431,12 @@ export const Drawer = forwardRef<DrawerRef, DrawerProps>(
             }
         }, [visible, open, animateToHidden])
 
-        // --- snapPoints aendern sich zur Laufzeit (z.B. in map.tsx) -----------
-        // Erstes Feuern (Mount) ueberspringen, damit es NICHT mit dem
-        // Oeffnen-Spring konkurriert. Danach nur bei echter Wertaenderung.
+        // ==================== SnapPoints Änderungs-Effekt ====================
+
+        /**
+         * Reagiert auf Änderungen der snapPoints zur Laufzeit.
+         * Erstes Feuern (Mount) wird übersprungen.
+         */
         const snapInitRef = useRef(true)
         useEffect(() => {
             if (snapInitRef.current) {
@@ -301,23 +461,36 @@ export const Drawer = forwardRef<DrawerRef, DrawerProps>(
             })
         }, [snapPointsInPixels])
 
+        // ==================== Snap-Point Berechnung ====================
+
+        /**
+         * Findet den nächsten Snap-Point basierend auf Position und Velocity.
+         *
+         * @param y - Aktuelle Y-Position
+         * @param velocity - Aktuelle Velocity (positiv = nach unten)
+         * @returns Ziel-Snap-Index oder -1 für Schließen
+         */
         const findClosestSnapPoint = useCallback((y: number, velocity: number): number => {
             const collapsedY = snapPointsInPixels[0]
             const snapIndex = currentSnapIndexRef.current
 
+            // Bei hoher Velocity: In Velocity-Richtung snappen
             if (Math.abs(velocity) > velocityThreshold) {
                 if (velocity > 0) {
+                    // Nach unten wischen
                     if (snapIndex > 0) return snapIndex - 1
-                    if (enableClose) return -1
+                    if (enableClose) return -1 // Schließen
 
                     return 0
                 } else {
+                    // Nach oben wischen
                     if (snapIndex < snapPointsInPixels.length - 1) return snapIndex + 1
 
                     return snapPointsInPixels.length - 1
                 }
             }
 
+            // Bei niedriger Velocity: Zum nächsten Snap-Point
             let closestIndex = 0
             let minDistance = Infinity
 
@@ -329,6 +502,7 @@ export const Drawer = forwardRef<DrawerRef, DrawerProps>(
                 }
             })
 
+            // Prüfen ob Schließen-Schwelle überschritten
             if (enableClose) {
                 const closeThreshold = (SCREEN_HEIGHT - collapsedY) * snapThreshold
 
@@ -338,7 +512,11 @@ export const Drawer = forwardRef<DrawerRef, DrawerProps>(
             return closestIndex
         }, [snapPointsInPixels, velocityThreshold, snapThreshold, enableClose])
 
-        // Expose methods via ref
+        // ==================== Imperative Handle ====================
+
+        /**
+         * Exponiert Methoden über die Ref für externe Steuerung.
+         */
         useImperativeHandle(ref, () => ({
             snapTo: (index: number) => {
                 if (index >= 0 && index < snapPointsInPixels.length) animateToSnapPoint(index)
@@ -349,7 +527,12 @@ export const Drawer = forwardRef<DrawerRef, DrawerProps>(
             getCurrentSnapIndex: () => currentSnapIndexRef.current
         }), [animateToSnapPoint, animateToHidden, snapPointsInPixels.length])
 
-        // Handle scroll events
+        // ==================== Scroll Handler ====================
+
+        /**
+         * Verarbeitet Scroll-Events der ScrollView.
+         * Aktualisiert die Scroll-Position-Refs.
+         */
         const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
             const {contentOffset, contentSize, layoutMeasurement} = event.nativeEvent
             scrollOffset.current = contentOffset.y
@@ -357,13 +540,21 @@ export const Drawer = forwardRef<DrawerRef, DrawerProps>(
             isScrolledToBottom.current = contentOffset.y >= contentSize.height - layoutMeasurement.height - 1
         }, [])
 
-        // Determine if drawer should handle the gesture
+        // ==================== Gesten-Entscheidung ====================
+
+        /**
+         * Entscheidet ob der Drawer oder die ScrollView die Geste verarbeiten soll.
+         *
+         * @param dy - Vertikale Bewegungsdistanz
+         * @returns true wenn Drawer die Geste verarbeiten soll
+         */
         const shouldDrawerHandleGesture = useCallback((dy: number): boolean => {
+            // Header-Drag: Immer Drawer
             if (isDraggingHeader.current) return true
 
             const isExpanded = currentSnapIndexRef.current >= snapPointsInPixels.length - 1
 
-            // Nach unten wischen am oberen Scroll-Ende -> Drawer collapsen/schliessen
+            // Nach unten wischen am oberen Scroll-Ende -> Drawer collapsen/schließen
             if (dy > 0 && isScrolledToTop.current) return true
 
             // Nach oben wischen, solange noch nicht voll expandiert -> Drawer expandieren
@@ -373,6 +564,12 @@ export const Drawer = forwardRef<DrawerRef, DrawerProps>(
             return false
         }, [snapPointsInPixels.length])
 
+        // ==================== PanResponder für Header ====================
+
+        /**
+         * PanResponder für den Header-Bereich.
+         * Header ist immer per Drag verschiebbar.
+         */
         const headerPanResponder = useMemo(() =>
             PanResponder.create({
                 onStartShouldSetPanResponder: () => true,
@@ -385,7 +582,7 @@ export const Drawer = forwardRef<DrawerRef, DrawerProps>(
                 onPanResponderMove: (_, gestureState) => {
                     const expandedY = snapPointsInPixels[snapPointsInPixels.length - 1]
                     const collapsedY = snapPointsInPixels[0]
-                    const minY = expandedY - 50
+                    const minY = expandedY - 50 // Leichtes Überziehen erlaubt
                     const maxY = enableClose ? collapsedY + 200 : collapsedY + 50
                     const newY = Math.max(minY, Math.min(maxY, lastGestureY.current + gestureState.dy))
                     translateY.setValue(newY)
@@ -401,7 +598,12 @@ export const Drawer = forwardRef<DrawerRef, DrawerProps>(
                 },
             }), [snapPointsInPixels, translateY, findClosestSnapPoint, animateToSnapPoint, animateToHidden, enableClose])
 
-        // PanResponder for the content area
+        // ==================== PanResponder für Content ====================
+
+        /**
+         * PanResponder für den Content-Bereich.
+         * Entscheidet dynamisch ob gedragged oder gescrollt wird.
+         */
         const contentPanResponder = useMemo(
             () =>
                 PanResponder.create({
@@ -439,7 +641,12 @@ export const Drawer = forwardRef<DrawerRef, DrawerProps>(
                 enableClose
             ])
 
-        // Backdrop opacity interpolation
+        // ==================== Backdrop Opacity ====================
+
+        /**
+         * Interpolierte Opacity für das Backdrop-Overlay.
+         * Wird dunkler je weiter der Drawer expandiert ist.
+         */
         const backdropAnimatedOpacity = useMemo(() => {
             if (!showBackdrop) return new Animated.Value(0)
 
@@ -453,15 +660,19 @@ export const Drawer = forwardRef<DrawerRef, DrawerProps>(
             })
         }, [translateY, snapPointsInPixels, hiddenY, showBackdrop, backdropOpacity])
 
-        //theme
+        // ==================== Theme ====================
+
         const theme = useTheme()
         const styles = useThemedStyles(createStyles)
 
-        // Don't render if not visible
+        // ==================== Render ====================
+
+        // Nicht rendern wenn nicht sichtbar
         if (!isVisible) return null
 
         return (
             <View style={StyleSheet.absoluteFill} pointerEvents='box-none'>
+                {/* Optionales Backdrop-Overlay */}
                 {
                     showBackdrop && (
                         <Animated.View style={[styles.backdrop, {opacity: backdropAnimatedOpacity}]}
@@ -469,16 +680,19 @@ export const Drawer = forwardRef<DrawerRef, DrawerProps>(
                     )
                 }
 
+                {/* Drawer-Container */}
                 <Animated.View style={[
                     styles.drawer,
                     {paddingBottom: insets.bottom + 20, transform: [{translateY}]},
                     style,
                 ]}>
+                    {/* Header-Bereich (immer draggable) */}
                     <View {...headerPanResponder.panHandlers} style={[styles.headerArea, headerStyle]}>
                         <View style={styles.handle}/>
                         {headerContent}
                     </View>
 
+                    {/* Content-Bereich (mit ScrollView) */}
                     <View {...contentPanResponder.panHandlers} style={[styles.contentArea, contentStyle]}>
                         <ScrollView ref={scrollViewRef}
                                     style={styles.scrollView}
@@ -499,12 +713,28 @@ export const Drawer = forwardRef<DrawerRef, DrawerProps>(
 
 Drawer.displayName = 'Drawer'
 
+/**
+ * Erstellt die Styles für die Drawer-Komponente.
+ *
+ * @param theme - Das aktuelle Theme-Objekt
+ * @returns StyleSheet mit allen Komponenten-Styles
+ */
 const createStyles = (theme: Theme) =>
     StyleSheet.create({
+        /**
+         * Halbtransparentes Backdrop-Overlay.
+         * Wird angezeigt wenn showBackdrop aktiviert ist.
+         */
         backdrop: {
             ...StyleSheet.absoluteFillObject,
             backgroundColor: theme.colors.background,
         },
+
+        /**
+         * Haupt-Container des Drawers.
+         * Positioniert absolut, volle Bildschirmhöhe,
+         * abgerundete obere Ecken mit Schatten.
+         */
         drawer: {
             position: 'absolute',
             top: 0,
@@ -520,11 +750,21 @@ const createStyles = (theme: Theme) =>
             shadowOffset: {width: 0, height: -8},
             elevation: 10,
         },
+
+        /**
+         * Header-Bereich mit Drag-Handle.
+         * Immer per Geste verschiebbar.
+         */
         headerArea: {
             paddingTop: 18,
             paddingBottom: 14,
             alignItems: 'center',
         },
+
+        /**
+         * Drag-Handle (kleiner horizontaler Balken).
+         * Visueller Indikator für Draggability.
+         */
         handle: {
             width: 48,
             height: 5,
@@ -532,13 +772,28 @@ const createStyles = (theme: Theme) =>
             backgroundColor: theme.colors.accentSoftBg,
             marginBottom: 8,
         },
+
+        /**
+         * Content-Bereich Container.
+         * Nimmt den verbleibenden Platz ein.
+         */
         contentArea: {
             flex: 1,
             overflow: 'hidden',
         },
+
+        /**
+         * ScrollView für den Inhalt.
+         */
         scrollView: {
             flex: 1,
         },
+
+        /**
+         * ScrollView Content Container.
+         * flexGrow: 1 sorgt dafür, dass auch kleiner
+         * Content den verfügbaren Platz nutzen kann.
+         */
         scrollContent: {
             flexGrow: 1,
         },
