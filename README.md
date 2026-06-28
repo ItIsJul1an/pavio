@@ -61,7 +61,7 @@ Der komplette Funktionsumfang läuft am Client:
 
 ### Backend (Firebase - BaaS)
 - **Firebase Auth** für Login/Registrierung
-- **Firestore** als Datenbank mit den Collections `closures`, `user_routes`, `user_route_matches`, `municipality` und `user_route_matches`
+- **Firestore** als Datenbank mit den Collections `closures`, `user_routes`, `municipality` und `user_route_matches`
 - Der Client spricht Firestore direkt an (über Security Rules)
 
 ### Datenimport
@@ -166,9 +166,9 @@ Beim ersten Start fragt die App nach der **Standortberechtigung** – diese muss
 Im Folgenden werden Screenshots bereitgestellt, die einen Einblick in die App geben. Die gesamte App verfügt über ein automatisches Light-/Dark-Theme, das anhand der Systemeinstellung von iOS bzw. Android erkannt wird. In diesem Abschnitt liegt der Fokus überwiegend auf dem Dark-Theme, einzelne Features werden zusätzlich im Light Mode gezeigt. Sämtliche Features stehen jedoch durch die automatische Theme-Umstellung selbstverständlich in beiden Varianten zur Verfügung.
 
 ### Anmeldung / Registrierung & Onboarding
-Die App startet inital mit einem Anmelde-Screen, bei dem man auch auf die Registrieren-Seite gelangen kann.
+Die App startet initial mit einem Anmelde-Screen, bei dem man auch auf die Registrieren-Seite gelangen kann.
 
-Nach der Anmeldung ladet man beim ersten Screen der Navigation: `map.tsx`.
+Nach der Anmeldung landet man beim ersten Screen der Navigation: `map.tsx`.
 
 Nach der Registrierung ladet man bei den Onboarding Screens, die eine Einleitung darüber geben, was Pavio kann und warum Standortberechtigungen essentiell sind. Bei den Onboarding-Screens wurden Animationen der `LottieFiles` / `lottie-react-native` Library verwendet.
 
